@@ -40,6 +40,17 @@ namespace OEL_PMUD
             btnSubmitexam.Click += btnSubmitexam_Click;
             this.FormClosing += FormQuiz_FormClosing;
 
+            // Gắn sự kiện cho nút My Results (hỗ trợ cả tên btnMyresults lẫn btnMyResults nếu có)
+            btnMyresults.Click -= btnMyresults_Click;
+            btnMyresults.Click += btnMyresults_Click;
+
+            var myResultsAlt = this.Controls.Find("btnMyResults", true).FirstOrDefault() as Button;
+            if (myResultsAlt != null && !ReferenceEquals(myResultsAlt, btnMyresults))
+            {
+                myResultsAlt.Click -= btnMyresults_Click;
+                myResultsAlt.Click += btnMyresults_Click;
+            }
+
             // Khóa nút khi chưa bắt đầu thi
             btnNext.Enabled = false;
             btnPrevious.Enabled = false;
@@ -253,6 +264,8 @@ namespace OEL_PMUD
             {
                 using (var db = new Appdbcontext())
                 {
+                    OelSampleData.EnsureSeededToDatabase(db);
+
                     foreach (var q in _questions)
                     {
                         if (!_studentAnswers.ContainsKey(q.Id)) continue;
@@ -306,8 +319,35 @@ namespace OEL_PMUD
 
         private void btnViewResults_Click(object sender, EventArgs e)
         {
-            FormResult frmResult = new FormResult();
-            frmResult.ShowDialog();
+            OpenResultForm();
+        }
+
+        private void btnMyresults_Click(object sender, EventArgs e)
+        {
+            OpenResultForm();
+        }
+
+        private void OpenResultForm()
+        {
+            try
+            {
+                _quizTimer?.Stop();
+                this.Hide();
+                using (var frmResult = new FormResult())
+                {
+                    frmResult.ShowDialog();
+                }
+                this.Show();
+                if (_timeLeftSeconds > 0 && btnSubmitexam.Enabled)
+                {
+                    _quizTimer?.Start();
+                }
+            }
+            catch (Exception ex)
+            {
+                this.Show();
+                MessageBox.Show("Error opening results: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
     }
 }

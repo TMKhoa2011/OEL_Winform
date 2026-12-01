@@ -137,7 +137,7 @@
             btnMyresults.TabIndex = 10;
             btnMyresults.Text = "My Results";
             btnMyresults.UseVisualStyleBackColor = true;
-            
+            btnMyresults.Click += btnMyresults_Click;
             // 
             // FormQuiz
             // 

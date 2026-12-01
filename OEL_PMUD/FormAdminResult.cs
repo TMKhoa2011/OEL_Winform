@@ -39,6 +39,9 @@ namespace OEL_PMUD
                 _isLoading = true;
                 using var context = new Appdbcontext();
 
+                // Chỉ seed 1 lần khi DB chưa có dữ liệu; dữ liệu mới sẽ lưu thẳng vào DB qua SaveChanges()
+                OelSampleData.EnsureSeededToDatabase(context);
+
                 // 1. Lấy danh sách đề thi
                 _exams = context.Exams
                     .AsNoTracking()
@@ -55,7 +58,7 @@ namespace OEL_PMUD
                     _exams.Add(new ExamDto { Id = 1, Title = "Đề kiểm tra cuối kỳ - OEL_PMUD" });
                 }
 
-                // 2. Lấy học sinh từ DB; nếu thiếu thì bù đủ 20 học sinh mẫu STU01 - STU20
+                // 2. Lấy toàn bộ học sinh từ DB (ưu tiên dữ liệu thật trong DB, bù mẫu nếu thiếu)
                 var dbStudents = context.Users
                     .AsNoTracking()
                     .Where(u => u.Role == "Student" && u.Id != "GuestStudent")
@@ -68,25 +71,30 @@ namespace OEL_PMUD
                     .OrderBy(u => u.Id)
                     .ToList();
 
-                var sample20 = GetSample20Students();
                 var studentMap = new Dictionary<string, UserDto>(StringComparer.OrdinalIgnoreCase);
-
-                foreach (var s in sample20)
-                    studentMap[s.Id] = s;
+                foreach (var s in OelSampleData.Get20Students())
+                {
+                    studentMap[s.Id] = new UserDto
+                    {
+                        Id = s.Id,
+                        FullName = s.FullName,
+                        Email = s.Email
+                    };
+                }
 
                 foreach (var u in dbStudents)
-                    studentMap[u.Id] = u; // Ưu tiên thông tin thật nếu đã có trong DB
+                {
+                    studentMap[u.Id] = u;
+                }
 
                 _students = studentMap.Values
                     .OrderBy(u => u.Id)
-                    .Take(20)
                     .ToList();
 
                 var examMap = _exams.ToDictionary(x => x.Id, x => x.Title);
-                int defaultExamId = _exams[0].Id;
 
-                // 3. Lấy kết quả thi từ DB (bỏ GuestStudent để giao diện sạch sẽ)
-                var dbResults = context.StudentResults
+                // 3. Lấy toàn bộ kết quả thi trực tiếp từ DB (bao gồm cả kết quả mẫu ban đầu và lượt nộp bài mới)
+                _allResults = context.StudentResults
                     .AsNoTracking()
                     .Where(r => r.Studentid != "GuestStudent")
                     .ToList()
@@ -109,15 +117,6 @@ namespace OEL_PMUD
                             SubmittedAt = r.Submittedat
                         };
                     })
-                    .ToList();
-
-                // Nếu chưa có kết quả nào cho nhóm STU01-STU20 thì dùng kết quả mẫu của 20 HS
-                bool hasStuResults = dbResults.Any(r => r.StudentId.StartsWith("STU", StringComparison.OrdinalIgnoreCase));
-                _allResults = hasStuResults
-                    ? dbResults
-                    : GetSampleResultsFor20Students(_students, defaultExamId, examMap[defaultExamId]);
-
-                _allResults = _allResults
                     .OrderByDescending(x => x.SubmittedAt)
                     .ToList();
 
@@ -140,105 +139,6 @@ namespace OEL_PMUD
                 MessageBox.Show($"Lỗi tải dữ liệu: {ex.Message}", "Lỗi",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-        }
-
-        private static List<UserDto> GetSample20Students()
-        {
-            return new List<UserDto>
-            {
-                new() { Id = "STU01", FullName = "Trần Minh Khoa", Email = "stu01@oel.edu.vn" },
-                new() { Id = "STU02", FullName = "Nguyễn Hoàng Nam", Email = "stu02@oel.edu.vn" },
-                new() { Id = "STU03", FullName = "Lê Thị Thu Hà", Email = "stu03@oel.edu.vn" },
-                new() { Id = "STU04", FullName = "Phạm Gia Huy", Email = "stu04@oel.edu.vn" },
-                new() { Id = "STU05", FullName = "Đỗ Ngọc Anh", Email = "stu05@oel.edu.vn" },
-                new() { Id = "STU06", FullName = "Võ Minh Tuấn", Email = "stu06@oel.edu.vn" },
-                new() { Id = "STU07", FullName = "Bùi Khánh Linh", Email = "stu07@oel.edu.vn" },
-                new() { Id = "STU08", FullName = "Phan Quốc Bảo", Email = "stu08@oel.edu.vn" },
-                new() { Id = "STU09", FullName = "Đặng Phương Thảo", Email = "stu09@oel.edu.vn" },
-                new() { Id = "STU10", FullName = "Hoàng Đức Anh", Email = "stu10@oel.edu.vn" },
-                new() { Id = "STU11", FullName = "Ngô Thanh Vy", Email = "stu11@oel.edu.vn" },
-                new() { Id = "STU12", FullName = "Dương Hữu Nghĩa", Email = "stu12@oel.edu.vn" },
-                new() { Id = "STU13", FullName = "Lý Bảo Trâm", Email = "stu13@oel.edu.vn" },
-                new() { Id = "STU14", FullName = "Trịnh Quang Vinh", Email = "stu14@oel.edu.vn" },
-                new() { Id = "STU15", FullName = "Mai Hồng Nhung", Email = "stu15@oel.edu.vn" },
-                new() { Id = "STU16", FullName = "Vũ Tấn Phát", Email = "stu16@oel.edu.vn" },
-                new() { Id = "STU17", FullName = "Đinh Quỳnh Chi", Email = "stu17@oel.edu.vn" },
-                new() { Id = "STU18", FullName = "Hồ Trung Kiên", Email = "stu18@oel.edu.vn" },
-                new() { Id = "STU19", FullName = "Tạ Phương Nhi", Email = "stu19@oel.edu.vn" },
-                new() { Id = "STU20", FullName = "Tô Hữu Phước", Email = "stu20@oel.edu.vn" }
-            };
-        }
-
-        private static List<ResultDto> GetSampleResultsFor20Students(
-            List<UserDto> students, int examId, string examTitle)
-        {
-            // Điểm mẫu đa dạng cho các học sinh để thấy rõ Giỏi / Khá / TB / Yếu
-            double[] sampleScores =
-            {
-                9.0, 8.5, 8.0, 7.5, 8.5,
-                6.5, 7.0, 9.5, 5.5, 8.0,
-                7.5, 4.5, 8.5, 7.0, 6.0,
-                8.0, 7.5, 6.5, 8.0, 5.0
-            };
-
-            var results = new List<ResultDto>();
-            DateTime baseDate = new DateTime(2026, 11, 20, 8, 30, 0);
-
-            for (int i = 0; i < students.Count; i++)
-            {
-                var stu = students[i];
-                double score = sampleScores[i % sampleScores.Length];
-                int correct = (int)Math.Round(score * 2); // Thang điểm 10 tương ứng 20 câu
-                int sec = 480 + (i * 22);
-
-                results.Add(new ResultDto
-                {
-                    ResultId = i + 1,
-                    StudentId = stu.Id,
-                    FullName = stu.FullName,
-                    Email = stu.Email,
-                    ExamId = examId,
-                    ExamTitle = examTitle,
-                    Score = score,
-                    TotalCorrect = correct,
-                    TimeSpentSeconds = sec,
-                    SubmittedAt = baseDate.AddHours(i * 4)
-                });
-            }
-
-            // Thêm lần thi thứ 2 cho STU01 và STU02 để thấy rõ học sinh làm nhiều lượt
-            if (students.Count >= 2)
-            {
-                results.Add(new ResultDto
-                {
-                    ResultId = 101,
-                    StudentId = students[0].Id,
-                    FullName = students[0].FullName,
-                    Email = students[0].Email,
-                    ExamId = examId,
-                    ExamTitle = examTitle,
-                    Score = 9.5,
-                    TotalCorrect = 19,
-                    TimeSpentSeconds = 450,
-                    SubmittedAt = baseDate.AddDays(3)
-                });
-
-                results.Add(new ResultDto
-                {
-                    ResultId = 102,
-                    StudentId = students[1].Id,
-                    FullName = students[1].FullName,
-                    Email = students[1].Email,
-                    ExamId = examId,
-                    ExamTitle = examTitle,
-                    Score = 9.0,
-                    TotalCorrect = 18,
-                    TimeSpentSeconds = 510,
-                    SubmittedAt = baseDate.AddDays(3).AddHours(2)
-                });
-            }
-
-            return results;
         }
 
         private void ApplyFilter()
