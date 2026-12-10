@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Drawing;
 using System.Windows.Forms;
 
 namespace OEL_PMUD
@@ -9,51 +8,91 @@ namespace OEL_PMUD
         public FormAdminMain()
         {
             InitializeComponent();
-            BuildMinimalLogicLayout();
+
+            this.Load += FormAdminMain_Load;
+
+            btnTopics.Click -= btnTopics_Click;
+            btnTopics.Click += btnTopics_Click;
+
+            btnQuestions.Click -= btnQuestions_Click;
+            btnQuestions.Click += btnQuestions_Click;
+
+            btnExams.Click -= btnExams_Click;
+            btnExams.Click += btnExams_Click;
+
+            btnResults.Click -= btnResults_Click;
+            btnResults.Click += btnResults_Click;
+
+            btnUsers.Click -= btnUsers_Click;
+            btnUsers.Click += btnUsers_Click;
+
+            btnLogout.Click -= btnLogout_Click;
+            btnLogout.Click += btnLogout_Click;
         }
 
-        private void BuildMinimalLogicLayout()
+        private void FormAdminMain_Load(object? sender, EventArgs e)
         {
-            this.Text = "OEL_PMUD - Admin Dashboard";
-            this.Size = new Size(450, 420);
-            this.StartPosition = FormStartPosition.CenterScreen;
-
-            var lblWelcome = new Label
+            if (Session.CurrentUser != null && !string.IsNullOrWhiteSpace(Session.CurrentUser.Fullname))
             {
-                Text = $"Xin chào Admin: {Session.CurrentUser?.Fullname ?? "Admin"}",
-                Font = new Font("Segoe UI", 12, FontStyle.Bold),
-                AutoSize = true,
-                Location = new Point(40, 25)
-            };
-
-            var btnTopics = CreateNavButton("1. Quản lý Chủ đề (Topics)", 75);
-            btnTopics.Click += (s, e) => { using var f = new Form1(); f.ShowDialog(); };
-
-            var btnQuestions = CreateNavButton("2. Quản lý Câu hỏi & Đáp án (Questions)", 130);
-            btnQuestions.Click += (s, e) => { using var f = new FormQuestion(); f.ShowDialog(); };
-
-            var btnExams = CreateNavButton("3. Quản lý Đề thi & Gán câu hỏi (Exams)", 185);
-            btnExams.Click += (s, e) => { using var f = new FormExam(); f.ShowDialog(); };
-
-            var btnResults = CreateNavButton("4. Xem & Thống kê Kết quả (Results)", 240);
-            btnResults.Click += (s, e) => { using var f = new FormAdminResult(); f.ShowDialog(); };
-
-            var btnLogout = CreateNavButton("Đăng xuất", 305);
-            btnLogout.BackColor = Color.MistyRose;
-            btnLogout.Click += (s, e) => this.Close();
-
-            this.Controls.AddRange(new Control[] { lblWelcome, btnTopics, btnQuestions, btnExams, btnResults, btnLogout });
+                lblWelcome.Text = $"Admin Control Panel - {Session.CurrentUser.Fullname}";
+                this.Text = $"Admin Dashboard - {Session.CurrentUser.Fullname}";
+            }
         }
 
-        private Button CreateNavButton(string text, int top)
+        private void OpenChildForm(Func<Form> formFactory)
         {
-            return new Button
+            try
             {
-                Text = text,
-                Location = new Point(40, top),
-                Size = new Size(350, 42),
-                Font = new Font("Segoe UI", 10, FontStyle.Regular)
-            };
+                this.Hide();
+                using var childForm = formFactory();
+                childForm.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Không thể mở chức năng: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                if (!this.IsDisposed)
+                {
+                    this.Show();
+                    this.Activate();
+                }
+            }
+        }
+
+        private void btnTopics_Click(object? sender, EventArgs e)
+        {
+            OpenChildForm(() => new Form1());
+        }
+
+        private void btnQuestions_Click(object? sender, EventArgs e)
+        {
+            OpenChildForm(() => new FormQuestion());
+        }
+
+        private void btnExams_Click(object? sender, EventArgs e)
+        {
+            OpenChildForm(() => new FormExam());
+        }
+
+        private void btnResults_Click(object? sender, EventArgs e)
+        {
+            OpenChildForm(() => new FormAdminResult());
+        }
+
+        private void btnUsers_Click(object? sender, EventArgs e)
+        {
+            OpenChildForm(() => new FormUser());
+        }
+
+        private void btnLogout_Click(object? sender, EventArgs e)
+        {
+            var confirm = MessageBox.Show("Bạn có chắc muốn đăng xuất?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (confirm == DialogResult.Yes)
+            {
+                this.Close();
+            }
         }
     }
 }
