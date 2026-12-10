@@ -75,8 +75,8 @@ namespace OEL_PMUD
                         string role = user.Role?.Trim().ToLower() ?? "";
                         if (role == "admin" || role == "teacher")
                         {
-                            using var frm1 = new Form1();
-                            frm1.ShowDialog();
+                            using var frmAdmin = new FormAdminMain();
+                            frmAdmin.ShowDialog();
                         }
                         else
                         {
