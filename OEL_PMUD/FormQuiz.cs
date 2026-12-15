@@ -10,37 +10,48 @@ namespace OEL_PMUD
 {
     public partial class FormQuiz : Form
     {
+        private sealed class ExamOption
+        {
+            public int Id { get; set; }
+            public string Title { get; set; } = string.Empty;
+            public int Durationminutes { get; set; }
+            public string DisplayText => $"{Title} ({Durationminutes} mins)";
+        }
+
         private List<Question> _questions = new List<Question>();
         private int _currentIndex = 0;
         private Dictionary<int, string> _studentAnswers = new Dictionary<int, string>();
         private System.Windows.Forms.Timer _quizTimer;
-        private const int TotalExamSeconds = 3600; // 60 phút làm bài
-        private int _timeLeftSeconds = TotalExamSeconds;
+        private int _totalExamSeconds = 3600;
+        private int _timeLeftSeconds = 3600;
+        private int? _activeExamId = null;
+
+        private ComboBox? _examComboBox;
 
         public FormQuiz()
         {
             InitializeComponent();
 
-            // Hiển thị tên thí sinh đang đăng nhập nếu có Session
             if (Session.CurrentUser != null)
             {
                 this.Text = $"Online Exam - Candidate: {Session.CurrentUser.Fullname}";
             }
 
-            // Dời vị trí lblTime sang bên phải ComboBox để không bị đè nhau
             lblTime.Location = new System.Drawing.Point(220, 23);
 
+            _examComboBox = (this.Controls.Find("cbSelectexam", true).FirstOrDefault()
+                             ?? this.Controls.Find("cboExam", true).FirstOrDefault()) as ComboBox;
+
+            LoadExams();
             LoadTopics();
             SetupTimer();
 
-            // Gắn sự kiện cho các control
             btnStartquiz.Click += btnStartquiz_Click;
             btnPrevious.Click += btnPrevious_Click;
             btnNext.Click += btnNext_Click;
             btnSubmitexam.Click += btnSubmitexam_Click;
             this.FormClosing += FormQuiz_FormClosing;
 
-            // Gắn sự kiện cho nút My Results (hỗ trợ cả tên btnMyresults lẫn btnMyResults nếu có)
             btnMyresults.Click -= btnMyresults_Click;
             btnMyresults.Click += btnMyresults_Click;
 
@@ -51,10 +62,38 @@ namespace OEL_PMUD
                 myResultsAlt.Click += btnMyresults_Click;
             }
 
-            // Khóa nút khi chưa bắt đầu thi
             btnNext.Enabled = false;
             btnPrevious.Enabled = false;
             btnSubmitexam.Enabled = false;
+        }
+
+        private void LoadExams()
+        {
+            if (_examComboBox == null) return;
+
+            try
+            {
+                using var db = new Appdbcontext();
+                var exams = db.Exams
+                    .AsNoTracking()
+                    .OrderByDescending(e => e.Id)
+                    .Select(e => new ExamOption
+                    {
+                        Id = e.Id,
+                        Title = e.Title,
+                        Durationminutes = e.Durationminutes > 0 ? e.Durationminutes : 60
+                    })
+                    .ToList();
+
+                _examComboBox.DataSource = exams;
+                _examComboBox.DisplayMember = nameof(ExamOption.DisplayText);
+                _examComboBox.ValueMember = nameof(ExamOption.Id);
+                _examComboBox.SelectedIndex = exams.Count > 0 ? 0 : -1;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error loading exams: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void LoadTopics()
@@ -84,19 +123,55 @@ namespace OEL_PMUD
 
         private void btnStartquiz_Click(object sender, EventArgs e)
         {
-            if (cbSelecttopicc.SelectedValue == null)
-            {
-                MessageBox.Show("Please select a topic to start the quiz!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            int selectedTopicId = Convert.ToInt32(cbSelecttopicc.SelectedValue);
-
             try
             {
-                using (var db = new Appdbcontext())
+                using var db = new Appdbcontext();
+
+                if (_examComboBox != null && _examComboBox.SelectedItem is ExamOption selectedExam)
                 {
+                    _activeExamId = selectedExam.Id;
+                    _totalExamSeconds = selectedExam.Durationminutes * 60;
+
+                    var linkedQuestionIds = db.ExamQuestions
+                        .AsNoTracking()
+                        .Where(eq => eq.Examid == selectedExam.Id)
+                        .OrderBy(eq => eq.Questionorder)
+                        .ThenBy(eq => eq.Questionid)
+                        .Select(eq => eq.Questionid)
+                        .ToList();
+
+                    if (linkedQuestionIds.Count > 0)
+                    {
+                        var dictQuestions = db.Questions
+                            .AsNoTracking()
+                            .Where(q => linkedQuestionIds.Contains(q.Id))
+                            .Include(q => q.Options)
+                            .ToDictionary(q => q.Id);
+
+                        _questions = linkedQuestionIds
+                            .Where(id => dictQuestions.ContainsKey(id))
+                            .Select(id => dictQuestions[id])
+                            .ToList();
+                    }
+                    else
+                    {
+                        _questions = new List<Question>();
+                    }
+                }
+                else
+                {
+                    if (cbSelecttopicc.SelectedValue == null)
+                    {
+                        MessageBox.Show("Please select a topic to start the quiz!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    int selectedTopicId = Convert.ToInt32(cbSelecttopicc.SelectedValue);
+                    _activeExamId = db.Exams.AsNoTracking().FirstOrDefault()?.Id ?? 1;
+                    _totalExamSeconds = 3600;
+
                     _questions = db.Questions
+                        .AsNoTracking()
                         .Where(q => q.Topicid == selectedTopicId)
                         .Include(q => q.Options)
                         .ToList();
@@ -104,16 +179,17 @@ namespace OEL_PMUD
 
                 if (_questions.Count == 0)
                 {
-                    MessageBox.Show("No questions available for this topic yet!", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show("No questions available for this selection yet!", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
 
                 _currentIndex = 0;
                 _studentAnswers.Clear();
-                _timeLeftSeconds = TotalExamSeconds;
+                _timeLeftSeconds = _totalExamSeconds;
                 UpdateTimerLabel();
                 _quizTimer.Start();
 
+                if (_examComboBox != null) _examComboBox.Enabled = false;
                 cbSelecttopicc.Enabled = false;
                 btnStartquiz.Enabled = false;
                 btnNext.Enabled = true;
@@ -257,7 +333,7 @@ namespace OEL_PMUD
         {
             int totalScore = 0;
             int maxScore = _questions.Count;
-            int timeSpent = TotalExamSeconds - _timeLeftSeconds;
+            int timeSpent = _totalExamSeconds - _timeLeftSeconds;
             string currentStudentId = Session.CurrentUser?.Id.ToString() ?? "GuestStudent";
 
             try
@@ -287,12 +363,12 @@ namespace OEL_PMUD
                         }
                     }
 
-                    int defaultExamId = db.Exams.FirstOrDefault()?.Id ?? 1;
+                    int targetExamId = _activeExamId ?? (db.Exams.FirstOrDefault()?.Id ?? 1);
 
                     var resultRecord = new StudentResult
                     {
                         Studentid = currentStudentId,
-                        Examid = defaultExamId,
+                        Examid = targetExamId,
                         Score = totalScore,
                         Totalcorrect = totalScore,
                         Timespentseconds = timeSpent,
@@ -308,7 +384,8 @@ namespace OEL_PMUD
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error submitting exam: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                string msg = ex.InnerException?.InnerException?.Message ?? ex.InnerException?.Message ?? ex.Message;
+                MessageBox.Show("Error submitting exam: " + msg, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
