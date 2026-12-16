@@ -1,6 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
-using OEL_PMUD.Models;
-using OEL_PMUD.Models.Data;
+﻿using OEL_PMUD.BLL;
+using OEL_PMUD.DTO;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,21 +9,9 @@ namespace OEL_PMUD
 {
     public partial class FormExam : Form
     {
+        private readonly ExamBLL _examBLL = new ExamBLL();
         private int? _selectedExamId = null;
         private bool _isLoadingTopics = false;
-
-        private sealed class TopicFilterOption
-        {
-            public int TopicId { get; set; }
-            public string Name { get; set; } = string.Empty;
-        }
-
-        private sealed class QuestionCheckItem
-        {
-            public int QuestionId { get; set; }
-            public string DisplayText { get; set; } = string.Empty;
-            public override string ToString() => DisplayText;
-        }
 
         public FormExam()
         {
@@ -48,22 +35,6 @@ namespace OEL_PMUD
             cboTopicFilter.SelectedIndexChanged += cboTopicFilter_SelectedIndexChanged;
         }
 
-        private string ResolveCreatedByUserId(Appdbcontext db)
-        {
-            if (Session.CurrentUser != null && !string.IsNullOrWhiteSpace(Session.CurrentUser.Id.ToString()))
-            {
-                return Session.CurrentUser.Id.ToString();
-            }
-
-            var firstUserId = db.Users
-                .AsNoTracking()
-                .OrderBy(u => u.Id)
-                .Select(u => u.Id.ToString())
-                .FirstOrDefault();
-
-            return !string.IsNullOrWhiteSpace(firstUserId) ? firstUserId : "admin";
-        }
-
         private void FormExam_Load(object? sender, EventArgs e)
         {
             LoadTopics();
@@ -76,22 +47,11 @@ namespace OEL_PMUD
             try
             {
                 _isLoadingTopics = true;
-                using var db = new Appdbcontext();
-                var items = db.Topics
-                    .AsNoTracking()
-                    .OrderBy(t => t.Id)
-                    .Select(t => new TopicFilterOption
-                    {
-                        TopicId = t.Id,
-                        Name = t.Name
-                    })
-                    .ToList();
-
-                items.Insert(0, new TopicFilterOption { TopicId = 0, Name = "-- All Topics --" });
+                var items = _examBLL.GetTopicFilters();
 
                 cboTopicFilter.DataSource = items;
-                cboTopicFilter.DisplayMember = nameof(TopicFilterOption.Name);
-                cboTopicFilter.ValueMember = nameof(TopicFilterOption.TopicId);
+                cboTopicFilter.DisplayMember = nameof(TopicOptionDTO.Name);
+                cboTopicFilter.ValueMember = nameof(TopicOptionDTO.TopicId);
                 cboTopicFilter.SelectedIndex = 0;
             }
             catch (Exception ex)
@@ -109,16 +69,13 @@ namespace OEL_PMUD
         {
             try
             {
-                using var db = new Appdbcontext();
-                var list = db.Exams
-                    .AsNoTracking()
-                    .OrderByDescending(e => e.Id)
+                var list = _examBLL.GetExams()
                     .Select(e => new
                     {
                         e.Id,
                         e.Title,
                         e.Durationminutes,
-                        QuestionCount = db.ExamQuestions.Count(eq => eq.Examid == e.Id)
+                        e.QuestionCount
                     })
                     .ToList();
 
@@ -144,46 +101,16 @@ namespace OEL_PMUD
             try
             {
                 int topicId = cboTopicFilter.SelectedValue is int id ? id : 0;
-
-                using var db = new Appdbcontext();
-                var qQuery = db.Questions.AsNoTracking().AsQueryable();
-                if (topicId > 0)
-                {
-                    qQuery = qQuery.Where(q => q.Topicid == topicId);
-                }
-
-                var questions = qQuery
-                    .OrderBy(q => q.Id)
-                    .Select(q => new
-                    {
-                        q.Id,
-                        q.Content,
-                        q.Questiontype
-                    })
-                    .ToList();
-
-                var assignedQuestionIds = new HashSet<int>();
-                if (_selectedExamId.HasValue)
-                {
-                    assignedQuestionIds = db.ExamQuestions
-                        .AsNoTracking()
-                        .Where(eq => eq.Examid == _selectedExamId.Value)
-                        .Select(eq => eq.Questionid)
-                        .ToHashSet();
-                }
+                var questions = _examBLL.GetQuestionsForExam(topicId, _selectedExamId);
+                var assignedQuestionIds = _selectedExamId.HasValue
+                    ? _examBLL.GetAssignedQuestionIds(_selectedExamId.Value)
+                    : new HashSet<int>();
 
                 clbQuestions.Items.Clear();
                 foreach (var q in questions)
                 {
-                    string shortContent = q.Content.Length > 70 ? q.Content[..70] + "..." : q.Content;
-                    var item = new QuestionCheckItem
-                    {
-                        QuestionId = q.Id,
-                        DisplayText = $"#{q.Id} [{q.Questiontype}] {shortContent}"
-                    };
-
-                    int idx = clbQuestions.Items.Add(item);
-                    if (assignedQuestionIds.Contains(q.Id))
+                    int idx = clbQuestions.Items.Add(q);
+                    if (assignedQuestionIds.Contains(q.QuestionId))
                     {
                         clbQuestions.SetItemChecked(idx, true);
                     }
@@ -213,8 +140,7 @@ namespace OEL_PMUD
 
             try
             {
-                using var db = new Appdbcontext();
-                var exam = db.Exams.AsNoTracking().FirstOrDefault(x => x.Id == _selectedExamId.Value);
+                var exam = _examBLL.GetExamDetail(_selectedExamId.Value);
                 if (exam == null) return;
 
                 txtExamTitle.Text = exam.Title;
@@ -243,20 +169,9 @@ namespace OEL_PMUD
 
             try
             {
-                using var db = new Appdbcontext();
-                var exam = new Exam
-                {
-                    Title = title,
-                    Durationminutes = Convert.ToInt32(numDuration.Value),
-                    Totalquestions = 0,
-                    Createdat = DateTime.Now,
-                    Createdbyuserid = ResolveCreatedByUserId(db)
-                };
+                string? sessionUserId = Session.CurrentUser?.Id.ToString();
+                _selectedExamId = _examBLL.CreateExam(title, Convert.ToInt32(numDuration.Value), sessionUserId);
 
-                db.Exams.Add(exam);
-                db.SaveChanges();
-
-                _selectedExamId = exam.Id;
                 LoadExams();
                 LoadQuestionsForExam();
                 MessageBox.Show("Thêm đề thi thành công! Bạn có thể tick chọn câu hỏi rồi bấm Save.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -285,14 +200,7 @@ namespace OEL_PMUD
 
             try
             {
-                using var db = new Appdbcontext();
-                var exam = db.Exams.FirstOrDefault(x => x.Id == _selectedExamId.Value);
-                if (exam == null) return;
-
-                exam.Title = title;
-                exam.Durationminutes = Convert.ToInt32(numDuration.Value);
-
-                db.SaveChanges();
+                _examBLL.UpdateExam(_selectedExamId.Value, title, Convert.ToInt32(numDuration.Value));
                 LoadExams();
                 MessageBox.Show("Cập nhật đề thi thành công!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
@@ -316,17 +224,7 @@ namespace OEL_PMUD
 
             try
             {
-                using var db = new Appdbcontext();
-                var links = db.ExamQuestions.Where(eq => eq.Examid == _selectedExamId.Value).ToList();
-                db.ExamQuestions.RemoveRange(links);
-
-                var exam = db.Exams.FirstOrDefault(x => x.Id == _selectedExamId.Value);
-                if (exam != null)
-                {
-                    db.Exams.Remove(exam);
-                }
-
-                db.SaveChanges();
+                _examBLL.DeleteExam(_selectedExamId.Value);
                 ClearExamForm();
                 LoadExams();
                 LoadQuestionsForExam();
@@ -357,74 +255,14 @@ namespace OEL_PMUD
             {
                 int topicFilterId = cboTopicFilter.SelectedValue is int id ? id : 0;
                 var visibleQuestionIds = clbQuestions.Items
-                    .Cast<QuestionCheckItem>()
-                    .Select(i => i.QuestionId)
-                    .ToHashSet();
+                    .Cast<QuestionCheckDTO>()
+                    .Select(i => i.QuestionId);
 
                 var checkedQuestionIds = clbQuestions.CheckedItems
-                    .Cast<QuestionCheckItem>()
-                    .Select(i => i.QuestionId)
-                    .ToHashSet();
+                    .Cast<QuestionCheckDTO>()
+                    .Select(i => i.QuestionId);
 
-                using var db = new Appdbcontext();
-                var existingLinks = db.ExamQuestions
-                    .Where(eq => eq.Examid == _selectedExamId.Value)
-                    .ToList();
-
-                if (topicFilterId > 0)
-                {
-                    var toRemove = existingLinks.Where(eq => visibleQuestionIds.Contains(eq.Questionid) && !checkedQuestionIds.Contains(eq.Questionid)).ToList();
-                    db.ExamQuestions.RemoveRange(toRemove);
-
-                    var existingSet = existingLinks.Select(eq => eq.Questionid).ToHashSet();
-                    int nextOrder = existingLinks.Count > 0 ? existingLinks.Max(eq => eq.Questionorder) + 1 : 1;
-
-                    foreach (var qId in checkedQuestionIds)
-                    {
-                        if (!existingSet.Contains(qId))
-                        {
-                            db.ExamQuestions.Add(new ExamQuestion
-                            {
-                                Examid = _selectedExamId.Value,
-                                Questionid = qId,
-                                Questionorder = nextOrder++
-                            });
-                        }
-                    }
-
-                    db.SaveChanges();
-
-                    int finalCount = db.ExamQuestions.Count(eq => eq.Examid == _selectedExamId.Value);
-                    var exam = db.Exams.FirstOrDefault(x => x.Id == _selectedExamId.Value);
-                    if (exam != null)
-                    {
-                        exam.Totalquestions = finalCount;
-                        db.SaveChanges();
-                    }
-                }
-                else
-                {
-                    db.ExamQuestions.RemoveRange(existingLinks);
-                    int order = 1;
-                    foreach (var qId in checkedQuestionIds)
-                    {
-                        db.ExamQuestions.Add(new ExamQuestion
-                        {
-                            Examid = _selectedExamId.Value,
-                            Questionid = qId,
-                            Questionorder = order++
-                        });
-                    }
-
-                    var exam = db.Exams.FirstOrDefault(x => x.Id == _selectedExamId.Value);
-                    if (exam != null)
-                    {
-                        exam.Totalquestions = checkedQuestionIds.Count;
-                    }
-
-                    db.SaveChanges();
-                }
-
+                _examBLL.SaveExamQuestions(_selectedExamId.Value, topicFilterId, visibleQuestionIds, checkedQuestionIds);
                 LoadExams();
                 MessageBox.Show("Đã lưu danh sách câu hỏi vào đề thi!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }

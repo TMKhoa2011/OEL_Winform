@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using OEL_PMUD.BLL;
+using OEL_PMUD.DTO;
 using OEL_PMUD.Models;
-using OEL_PMUD.Models.Data;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,14 +10,7 @@ namespace OEL_PMUD
 {
     public partial class FormQuiz : Form
     {
-        private sealed class ExamOption
-        {
-            public int Id { get; set; }
-            public string Title { get; set; } = string.Empty;
-            public int Durationminutes { get; set; }
-            public string DisplayText => $"{Title} ({Durationminutes} mins)";
-        }
-
+        private readonly QuizBLL _quizBLL = new QuizBLL();
         private List<Question> _questions = new List<Question>();
         private int _currentIndex = 0;
         private Dictionary<int, string> _studentAnswers = new Dictionary<int, string>();
@@ -73,21 +66,10 @@ namespace OEL_PMUD
 
             try
             {
-                using var db = new Appdbcontext();
-                var exams = db.Exams
-                    .AsNoTracking()
-                    .OrderByDescending(e => e.Id)
-                    .Select(e => new ExamOption
-                    {
-                        Id = e.Id,
-                        Title = e.Title,
-                        Durationminutes = e.Durationminutes > 0 ? e.Durationminutes : 60
-                    })
-                    .ToList();
-
+                var exams = _quizBLL.GetExamOptions();
                 _examComboBox.DataSource = exams;
-                _examComboBox.DisplayMember = nameof(ExamOption.DisplayText);
-                _examComboBox.ValueMember = nameof(ExamOption.Id);
+                _examComboBox.DisplayMember = nameof(ExamOptionDTO.DisplayText);
+                _examComboBox.ValueMember = nameof(ExamOptionDTO.Id);
                 _examComboBox.SelectedIndex = exams.Count > 0 ? 0 : -1;
             }
             catch (Exception ex)
@@ -100,14 +82,11 @@ namespace OEL_PMUD
         {
             try
             {
-                using (var db = new Appdbcontext())
-                {
-                    var topics = db.Topics.ToList();
-                    cbSelecttopicc.DataSource = topics;
-                    cbSelecttopicc.DisplayMember = "Name";
-                    cbSelecttopicc.ValueMember = "Id";
-                    cbSelecttopicc.SelectedIndex = -1;
-                }
+                var topics = _quizBLL.GetTopics();
+                cbSelecttopicc.DataSource = topics;
+                cbSelecttopicc.DisplayMember = nameof(TopicOptionDTO.Name);
+                cbSelecttopicc.ValueMember = nameof(TopicOptionDTO.TopicId);
+                cbSelecttopicc.SelectedIndex = -1;
             }
             catch (Exception ex)
             {
@@ -125,38 +104,11 @@ namespace OEL_PMUD
         {
             try
             {
-                using var db = new Appdbcontext();
-
-                if (_examComboBox != null && _examComboBox.SelectedItem is ExamOption selectedExam)
+                if (_examComboBox != null && _examComboBox.SelectedItem is ExamOptionDTO selectedExam)
                 {
                     _activeExamId = selectedExam.Id;
                     _totalExamSeconds = selectedExam.Durationminutes * 60;
-
-                    var linkedQuestionIds = db.ExamQuestions
-                        .AsNoTracking()
-                        .Where(eq => eq.Examid == selectedExam.Id)
-                        .OrderBy(eq => eq.Questionorder)
-                        .ThenBy(eq => eq.Questionid)
-                        .Select(eq => eq.Questionid)
-                        .ToList();
-
-                    if (linkedQuestionIds.Count > 0)
-                    {
-                        var dictQuestions = db.Questions
-                            .AsNoTracking()
-                            .Where(q => linkedQuestionIds.Contains(q.Id))
-                            .Include(q => q.Options)
-                            .ToDictionary(q => q.Id);
-
-                        _questions = linkedQuestionIds
-                            .Where(id => dictQuestions.ContainsKey(id))
-                            .Select(id => dictQuestions[id])
-                            .ToList();
-                    }
-                    else
-                    {
-                        _questions = new List<Question>();
-                    }
+                    _questions = _quizBLL.LoadQuestionsForExam(selectedExam.Id);
                 }
                 else
                 {
@@ -167,14 +119,9 @@ namespace OEL_PMUD
                     }
 
                     int selectedTopicId = Convert.ToInt32(cbSelecttopicc.SelectedValue);
-                    _activeExamId = db.Exams.AsNoTracking().FirstOrDefault()?.Id ?? 1;
+                    _activeExamId = null;
                     _totalExamSeconds = 3600;
-
-                    _questions = db.Questions
-                        .AsNoTracking()
-                        .Where(q => q.Topicid == selectedTopicId)
-                        .Include(q => q.Options)
-                        .ToList();
+                    _questions = _quizBLL.LoadQuestionsForTopic(selectedTopicId);
                 }
 
                 if (_questions.Count == 0)
@@ -331,55 +278,26 @@ namespace OEL_PMUD
 
         private void SubmitExam()
         {
-            int totalScore = 0;
-            int maxScore = _questions.Count;
-            int timeSpent = _totalExamSeconds - _timeLeftSeconds;
-            string currentStudentId = Session.CurrentUser?.Id.ToString() ?? "GuestStudent";
-
             try
             {
-                using (var db = new Appdbcontext())
+                var submission = new QuizSubmissionDTO
                 {
-                    OelSampleData.EnsureSeededToDatabase(db);
+                    StudentId = Session.CurrentUser?.Id.ToString() ?? "GuestStudent",
+                    ExamId = _activeExamId,
+                    TotalExamSeconds = _totalExamSeconds,
+                    TimeLeftSeconds = _timeLeftSeconds,
+                    Questions = _questions,
+                    StudentAnswers = _studentAnswers
+                };
 
-                    foreach (var q in _questions)
-                    {
-                        if (!_studentAnswers.ContainsKey(q.Id)) continue;
+                var summary = _quizBLL.GradeAndSaveResult(submission);
 
-                        string studentAns = _studentAnswers[q.Id].Trim().ToLower();
-                        string qType = q.Questiontype?.Trim().ToLower() ?? "";
-
-                        var correctOptions = db.Options.Where(o => o.Questionid == q.Id && o.Iscorrect == true).ToList();
-
-                        if (qType.Contains("fill") || qType.Contains("blank") || qType.Contains("short"))
-                        {
-                            bool isCorrect = correctOptions.Any(opt => studentAns.Contains(opt.Optiontext.Trim().ToLower()));
-                            if (isCorrect) totalScore++;
-                        }
-                        else
-                        {
-                            bool isCorrect = correctOptions.Any(opt => opt.Optiontext.Trim().ToLower() == studentAns);
-                            if (isCorrect) totalScore++;
-                        }
-                    }
-
-                    int targetExamId = _activeExamId ?? (db.Exams.FirstOrDefault()?.Id ?? 1);
-
-                    var resultRecord = new StudentResult
-                    {
-                        Studentid = currentStudentId,
-                        Examid = targetExamId,
-                        Score = totalScore,
-                        Totalcorrect = totalScore,
-                        Timespentseconds = timeSpent,
-                        Submittedat = DateTime.Now
-                    };
-
-                    db.StudentResults.Add(resultRecord);
-                    db.SaveChanges();
-                }
-
-                MessageBox.Show($"Exam Submitted Successfully!\nCandidate: {Session.CurrentUser?.Fullname ?? "Guest"}\nYour Score: {totalScore} / {maxScore}", "Result", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(
+                    $"Exam Submitted Successfully!\nCandidate: {Session.CurrentUser?.Fullname ?? "Guest"}\nYour Score: {summary.Score} / {summary.MaxScore}",
+                    "Result",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information
+                );
                 this.Close();
             }
             catch (Exception ex)
