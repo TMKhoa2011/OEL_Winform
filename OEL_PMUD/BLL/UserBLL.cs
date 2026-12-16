@@ -9,20 +9,25 @@ namespace OEL_PMUD.BLL
     {
         private readonly UserRepository _userRepository = new UserRepository();
 
-        public User? Login(string emailOrName, string password)
+        public void WarmUpConnection()
         {
-            if (string.IsNullOrWhiteSpace(emailOrName) || string.IsNullOrWhiteSpace(password))
-                return null;
-
-            return _userRepository.Authenticate(emailOrName, password);
+            _userRepository.WarmUp();
         }
 
-        public bool ResetPassword(string emailOrName, string newPassword)
+        public User? Login(string account, string password)
         {
-            if (string.IsNullOrWhiteSpace(emailOrName) || string.IsNullOrWhiteSpace(newPassword))
+            if (string.IsNullOrWhiteSpace(account) || string.IsNullOrWhiteSpace(password))
+                return null;
+
+            return _userRepository.Authenticate(account, password);
+        }
+
+        public bool ResetPassword(string email, string phone, string newPassword)
+        {
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(newPassword))
                 return false;
 
-            return _userRepository.ResetPassword(emailOrName, newPassword);
+            return _userRepository.ResetPassword(email, phone, newPassword);
         }
 
         public List<UserDTO> GetUsers()

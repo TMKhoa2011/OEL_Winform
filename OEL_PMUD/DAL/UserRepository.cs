@@ -10,29 +10,36 @@ namespace OEL_PMUD.DAL
 {
     public class UserRepository
     {
-        public User? Authenticate(string emailOrName, string password)
+        public void WarmUp()
+        {
+            using var db = new Appdbcontext();
+            _ = db.Users.AsNoTracking().Any();
+        }
+
+        public User? Authenticate(string account, string password)
         {
             using var db = new Appdbcontext();
             OelSampleData.EnsureSeededToDatabase(db);
 
-            string key = emailOrName.Trim().ToLower();
+            string key = account.Trim().ToLower();
 
             return db.Users
                 .AsNoTracking()
                 .FirstOrDefault(u =>
                     ((u.Email != null && u.Email.ToLower() == key) ||
-                     (u.Fullname != null && u.Fullname.ToLower() == key)) &&
+                     (u.Phone != null && u.Phone.ToLower() == key)) &&
                     u.Passwordhash == password);
         }
 
-        public bool ResetPassword(string emailOrName, string newPassword)
+        public bool ResetPassword(string email, string phone, string newPassword)
         {
             using var db = new Appdbcontext();
-            string key = emailOrName.Trim().ToLower();
+            string cleanEmail = email.Trim().ToLower();
+            string cleanPhone = phone.Trim();
 
             var user = db.Users.FirstOrDefault(u =>
-                (u.Email != null && u.Email.ToLower() == key) ||
-                (u.Fullname != null && u.Fullname.ToLower() == key));
+                u.Email != null && u.Email.ToLower() == cleanEmail &&
+                u.Phone == cleanPhone);
 
             if (user == null) return false;
 

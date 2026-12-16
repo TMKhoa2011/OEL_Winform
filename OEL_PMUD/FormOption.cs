@@ -1,19 +1,18 @@
-﻿using System;
+﻿using OEL_PMUD.BLL;
+using OEL_PMUD.DTO;
+using System;
 using System.Linq;
 using System.Windows.Forms;
-using OEL_PMUD.Models;
-using OEL_PMUD.Models.Data;
 
 namespace OEL_PMUD
 {
     public partial class FormOption : Form
     {
-        private Appdbcontext _context;
+        private readonly QuestionBLL _questionBLL = new QuestionBLL();
 
         public FormOption()
         {
             InitializeComponent();
-            _context = new Appdbcontext();
 
             // Gọi trực tiếp ở constructor để đảm bảo dữ liệu luôn được load khi mở form
             LoadQuestionsToComboBox();
@@ -25,19 +24,19 @@ namespace OEL_PMUD
             LoadQuestionsToComboBox();
         }
 
-        // 1. Nạp danh sách câu hỏi vào ComboBox
+        // 1. Nạp danh sách câu hỏi vào ComboBox qua QuestionBLL
         private void LoadQuestionsToComboBox()
         {
             try
             {
-                var questions = _context.Questions.ToList();
+                var questions = _questionBLL.GetQuestions();
 
                 // Tạm thời gỡ sự kiện SelectedIndexChanged để tránh việc trigger nhầm khi binding dữ liệu
                 cbSelectquestion.SelectedIndexChanged -= cbSelectquestion_SelectedIndexChanged;
 
                 cbSelectquestion.DataSource = questions;
-                cbSelectquestion.DisplayMember = "Content";
-                cbSelectquestion.ValueMember = "Id";
+                cbSelectquestion.DisplayMember = nameof(QuestionDTO.Content);
+                cbSelectquestion.ValueMember = nameof(QuestionDTO.Id);
                 cbSelectquestion.SelectedIndex = -1;       // Để trống lúc ban đầu
 
                 // Gắn lại sự kiện
@@ -59,23 +58,24 @@ namespace OEL_PMUD
                     LoadOptionsForQuestion(questionId);
 
                     // Hiển thị loại câu hỏi để giáo viên dễ nhận biết và nhập đáp án cho đúng
-                    var selectedQ = cbSelectquestion.SelectedItem as Question;
-                    if (selectedQ != null)
+                    if (cbSelectquestion.SelectedItem is QuestionDTO selectedQ)
                     {
-                        string qType = selectedQ.Questiontype ?? "Multiple Choice";
+                        string qType = string.IsNullOrWhiteSpace(selectedQ.Questiontype)
+                            ? "Multiple Choice"
+                            : selectedQ.Questiontype;
                         // Bạn có thể gán vào một Label trên form (ví dụ lblQuestionType.Text = "Type: " + qType;)
+                        _ = qType;
                     }
                 }
             }
         }
 
-        // 3. Hàm load danh sách đáp án thuộc về câu hỏi được chọn lên DataGridView
+        // 3. Hàm load danh sách đáp án thuộc về câu hỏi được chọn lên DataGridView qua QuestionBLL
         private void LoadOptionsForQuestion(int questionId)
         {
             try
             {
-                var options = _context.Options
-                    .Where(o => o.Questionid == questionId)
+                var options = _questionBLL.GetOptions(questionId)
                     .Select(o => new
                     {
                         ID = o.Id,
@@ -137,16 +137,7 @@ namespace OEL_PMUD
             try
             {
                 int qId = Convert.ToInt32(cbSelectquestion.SelectedValue);
-
-                var newOpt = new Option
-                {
-                    Optiontext = txtOptiontext.Text.Trim(),
-                    Iscorrect = chkIscorrect.Checked,
-                    Questionid = qId
-                };
-
-                _context.Options.Add(newOpt);
-                _context.SaveChanges();
+                _questionBLL.AddOption(qId, txtOptiontext.Text, chkIscorrect.Checked);
 
                 MessageBox.Show("Option added successfully!", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadOptionsForQuestion(qId);
@@ -174,13 +165,7 @@ namespace OEL_PMUD
                 int optId = Convert.ToInt32(dgvOptions.CurrentRow.Cells["ID"].Value);
                 int qId = Convert.ToInt32(cbSelectquestion.SelectedValue);
 
-                var opt = _context.Options.FirstOrDefault(x => x.Id == optId);
-                if (opt != null)
-                {
-                    opt.Optiontext = txtOptiontext.Text.Trim();
-                    opt.Iscorrect = chkIscorrect.Checked;
-                    _context.SaveChanges();
-                }
+                _questionBLL.UpdateOption(optId, txtOptiontext.Text, chkIscorrect.Checked);
 
                 MessageBox.Show("Option updated successfully!", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadOptionsForQuestion(qId);
@@ -209,12 +194,7 @@ namespace OEL_PMUD
                     int optId = Convert.ToInt32(dgvOptions.CurrentRow.Cells["ID"].Value);
                     int qId = Convert.ToInt32(cbSelectquestion.SelectedValue);
 
-                    var opt = _context.Options.FirstOrDefault(x => x.Id == optId);
-                    if (opt != null)
-                    {
-                        _context.Options.Remove(opt);
-                        _context.SaveChanges();
-                    }
+                    _questionBLL.DeleteOption(optId);
 
                     MessageBox.Show("Option deleted successfully!", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     LoadOptionsForQuestion(qId);

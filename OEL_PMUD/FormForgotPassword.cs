@@ -1,12 +1,13 @@
-﻿using OEL_PMUD.Models.Data;
+﻿using OEL_PMUD.BLL;
 using System;
-using System.Linq;
 using System.Windows.Forms;
 
 namespace OEL_PMUD
 {
     public partial class FormForgotPassword : Form
     {
+        private readonly UserBLL _userBLL = new UserBLL();
+
         public FormForgotPassword()
         {
             InitializeComponent();
@@ -27,24 +28,16 @@ namespace OEL_PMUD
 
             try
             {
-                using (var db = new Appdbcontext())
+                bool updated = _userBLL.ResetPassword(email, phone, newPassword);
+
+                if (updated)
                 {
-                    // Đối chiếu cả Email và Phone trong database
-                    var user = db.Users.FirstOrDefault(u => u.Email == email && u.Phone == phone);
-
-                    if (user != null)
-                    {
-                        // Cập nhật mật khẩu mới
-                        user.Passwordhash = newPassword;
-                        db.SaveChanges();
-
-                        MessageBox.Show("Password reset successful! You can now log in with your new password.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        this.Close();
-                    }
-                    else
-                    {
-                        MessageBox.Show("No account found matching the provided Email and Phone number!", "Verification Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    }
+                    MessageBox.Show("Password reset successful! You can now log in with your new password.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    this.Close();
+                }
+                else
+                {
+                    MessageBox.Show("No account found matching the provided Email and Phone number!", "Verification Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
             catch (Exception ex)
