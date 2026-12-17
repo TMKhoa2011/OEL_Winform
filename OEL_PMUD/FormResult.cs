@@ -1,6 +1,6 @@
-﻿using OEL_PMUD.Models.Data;
+﻿using OEL_PMUD.BLL;
+using OEL_PMUD.DTO;
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -8,6 +8,8 @@ namespace OEL_PMUD
 {
     public partial class FormResult : Form
     {
+        private readonly ResultBLL _resultBLL = new ResultBLL();
+
         public FormResult()
         {
             InitializeComponent();
@@ -31,51 +33,21 @@ namespace OEL_PMUD
 
             try
             {
-                using (var db = new Appdbcontext())
-                {
-                    // Đảm bảo dữ liệu 20 học sinh mẫu STU01-STU20 đã được seed nếu bảng còn trống
-                    OelSampleData.EnsureSeededToDatabase(db);
+                var rawResults = _resultBLL.GetStudentResults(currentUserId, currentEmail, currentFullName);
 
-                    // Tìm mọi Studentid tương ứng với tài khoản đang đăng nhập (khớp Id, Email hoặc Fullname)
-                    var matchedStudentIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    if (!string.IsNullOrWhiteSpace(currentUserId))
+                var results = rawResults
+                    .Select((r, index) => new
                     {
-                        matchedStudentIds.Add(currentUserId);
-                    }
+                        No = index + 1,
+                        ExamId = r.Examid,
+                        Score = r.Score,
+                        CorrectAnswers = r.Totalcorrect,
+                        TimeSpent = FormatDuration(r.Timespentseconds),
+                        SubmittedAt = r.Submittedat == default ? "" : r.Submittedat.ToString("dd/MM/yyyy HH:mm")
+                    })
+                    .ToList();
 
-                    var matchedUsers = db.Users
-                        .Where(u =>
-                            (!string.IsNullOrWhiteSpace(currentUserId) && u.Id == currentUserId) ||
-                            (!string.IsNullOrWhiteSpace(currentEmail) && u.Email == currentEmail) ||
-                            (!string.IsNullOrWhiteSpace(currentFullName) && u.Fullname == currentFullName))
-                        .Select(u => u.Id)
-                        .ToList();
-
-                    foreach (var id in matchedUsers)
-                    {
-                        if (!string.IsNullOrWhiteSpace(id))
-                        {
-                            matchedStudentIds.Add(id.Trim());
-                        }
-                    }
-
-                    var results = db.StudentResults
-                        .Where(r => r.Studentid != null && matchedStudentIds.Contains(r.Studentid.Trim()))
-                        .OrderByDescending(r => r.Submittedat)
-                        .ToList()
-                        .Select((r, index) => new
-                        {
-                            No = index + 1,
-                            ExamId = r.Examid,
-                            Score = r.Score,
-                            CorrectAnswers = r.Totalcorrect,
-                            TimeSpent = FormatDuration(r.Timespentseconds),
-                            SubmittedAt = r.Submittedat.ToString("dd/MM/yyyy HH:mm") ?? ""
-                        })
-                        .ToList();
-
-                    dgvResults.DataSource = results;
-                }
+                dgvResults.DataSource = results;
             }
             catch (Exception ex)
             {
@@ -91,7 +63,7 @@ namespace OEL_PMUD
             return $"{mins:D2}:{secs:D2}";
         }
 
-        private void btnClose_Click(object sender, EventArgs e)
+        private void btnClose_Click(object? sender, EventArgs e)
         {
             this.Close();
         }

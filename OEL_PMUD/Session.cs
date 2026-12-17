@@ -1,10 +1,10 @@
-﻿using OEL_PMUD.Models;
+﻿using OEL_PMUD.DTO;
 
 namespace OEL_PMUD
 {
     public static class Session
     {
-        // Lưu trữ thông tin User đang đăng nhập hiện tại
-        public static User CurrentUser { get; set; }
+        // Lưu trữ thông tin người dùng đang đăng nhập hiện tại
+        public static UserDTO? CurrentUser { get; set; }
     }
 }

@@ -19,7 +19,6 @@ namespace OEL_PMUD
             string phone = txtPhonenumber.Text.Trim();
             string newPassword = txtNewpassword.Text.Trim();
 
-            // Kiểm tra rỗng
             if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(phone) || string.IsNullOrEmpty(newPassword))
             {
                 MessageBox.Show("Please fill in all required fields!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);

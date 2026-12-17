@@ -1,5 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
-using OEL_PMUD.Models.Data;
+﻿using OEL_PMUD.BLL;
+using OEL_PMUD.DAL;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -10,8 +10,10 @@ namespace OEL_PMUD
 {
     public partial class FormAdminResult : Form
     {
-        private List<UserDto> _students = new();
-        private List<ExamDto> _exams = new();
+        private readonly ResultBLL _resultBLL = new ResultBLL();
+
+        private List<ResultRepository.StudentSummaryDTO> _students = new();
+        private List<ResultRepository.ExamSummaryDTO> _exams = new();
         private List<ResultDto> _allResults = new();
         private List<ResultDto> _filteredResults = new();
         private List<StudentStatDto> _studentStats = new();
@@ -27,7 +29,7 @@ namespace OEL_PMUD
             dgvStudents.SelectionChanged += dgvStudents_SelectionChanged;
         }
 
-        private void FormAdminResult_Load(object sender, EventArgs e)
+        private void FormAdminResult_Load(object? sender, EventArgs e)
         {
             LoadData();
         }
@@ -37,80 +39,27 @@ namespace OEL_PMUD
             try
             {
                 _isLoading = true;
-                using var context = new Appdbcontext();
 
-                // Chỉ seed 1 lần khi DB chưa có dữ liệu; dữ liệu mới sẽ lưu thẳng vào DB qua SaveChanges()
-                OelSampleData.EnsureSeededToDatabase(context);
+                var dashboard = _resultBLL.GetAdminDashboardData();
+                _exams = dashboard.Exams;
+                _students = dashboard.Students;
 
-                // 1. Lấy danh sách đề thi
-                _exams = context.Exams
-                    .AsNoTracking()
-                    .Select(e => new ExamDto
-                    {
-                        Id = e.Id,
-                        Title = e.Title
-                    })
-                    .OrderBy(e => e.Id)
-                    .ToList();
+                var studentMap = _students.ToDictionary(s => s.Id, s => s, StringComparer.OrdinalIgnoreCase);
 
-                if (_exams.Count == 0)
-                {
-                    _exams.Add(new ExamDto { Id = 1, Title = "Đề kiểm tra cuối kỳ - OEL_PMUD" });
-                }
-
-                // 2. Lấy toàn bộ học sinh từ DB (ưu tiên dữ liệu thật trong DB, bù mẫu nếu thiếu)
-                var dbStudents = context.Users
-                    .AsNoTracking()
-                    .Where(u => u.Role == "Student" && u.Id != "GuestStudent")
-                    .Select(u => new UserDto
-                    {
-                        Id = u.Id,
-                        FullName = u.Fullname,
-                        Email = u.Email
-                    })
-                    .OrderBy(u => u.Id)
-                    .ToList();
-
-                var studentMap = new Dictionary<string, UserDto>(StringComparer.OrdinalIgnoreCase);
-                foreach (var s in OelSampleData.Get20Students())
-                {
-                    studentMap[s.Id] = new UserDto
-                    {
-                        Id = s.Id,
-                        FullName = s.FullName,
-                        Email = s.Email
-                    };
-                }
-
-                foreach (var u in dbStudents)
-                {
-                    studentMap[u.Id] = u;
-                }
-
-                _students = studentMap.Values
-                    .OrderBy(u => u.Id)
-                    .ToList();
-
-                var examMap = _exams.ToDictionary(x => x.Id, x => x.Title);
-
-                // 3. Lấy toàn bộ kết quả thi trực tiếp từ DB (bao gồm cả kết quả mẫu ban đầu và lượt nộp bài mới)
-                _allResults = context.StudentResults
-                    .AsNoTracking()
-                    .Where(r => r.Studentid != "GuestStudent")
-                    .ToList()
+                _allResults = dashboard.Results
                     .Select(r =>
                     {
                         studentMap.TryGetValue(r.Studentid, out var stu);
-                        examMap.TryGetValue(r.Examid, out var examName);
-
                         return new ResultDto
                         {
                             ResultId = r.Id,
                             StudentId = r.Studentid,
-                            FullName = stu != null ? stu.FullName : r.Studentid,
+                            FullName = !string.IsNullOrWhiteSpace(r.StudentName)
+                                ? r.StudentName
+                                : (stu != null ? stu.FullName : r.Studentid),
                             Email = stu != null ? stu.Email : string.Empty,
                             ExamId = r.Examid,
-                            ExamTitle = !string.IsNullOrWhiteSpace(examName) ? examName : $"Đề #{r.Examid}",
+                            ExamTitle = !string.IsNullOrWhiteSpace(r.ExamTitle) ? r.ExamTitle : $"Đề #{r.Examid}",
                             Score = r.Score,
                             TotalCorrect = r.Totalcorrect,
                             TimeSpentSeconds = r.Timespentseconds,
@@ -120,7 +69,6 @@ namespace OEL_PMUD
                     .OrderByDescending(x => x.SubmittedAt)
                     .ToList();
 
-                // Nạp ComboBox lọc đề thi
                 var filterItems = _exams
                     .Select(e => new ExamFilterItem { ExamId = e.Id, Display = $"#{e.Id} - {e.Title}" })
                     .ToList();
@@ -271,7 +219,7 @@ namespace OEL_PMUD
                 ClearStudentDetail();
         }
 
-        private void dgvStudents_SelectionChanged(object sender, EventArgs e)
+        private void dgvStudents_SelectionChanged(object? sender, EventArgs e)
         {
             if (dgvStudents.CurrentRow?.DataBoundItem is StudentStatDto stu)
             {
@@ -336,19 +284,6 @@ namespace OEL_PMUD
             grid.Columns[nameof(ResultDto.SubmittedAt)].DefaultCellStyle.Format = "dd/MM/yyyy HH:mm";
         }
 
-        private class UserDto
-        {
-            public string Id { get; set; } = string.Empty;
-            public string FullName { get; set; } = string.Empty;
-            public string Email { get; set; } = string.Empty;
-        }
-
-        private class ExamDto
-        {
-            public int Id { get; set; }
-            public string Title { get; set; } = string.Empty;
-        }
-
         private class ExamFilterItem
         {
             public int ExamId { get; set; }
@@ -390,7 +325,7 @@ namespace OEL_PMUD
             public double WorstScore { get; set; }
         }
 
-        private void btnBack_Click(object sender, EventArgs e)
+        private void btnBack_Click(object? sender, EventArgs e)
         {
             this.Close();
         }

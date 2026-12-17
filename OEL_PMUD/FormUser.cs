@@ -1,5 +1,4 @@
-﻿using OEL_PMUD.Models;
-using OEL_PMUD.Models.Data;
+﻿using OEL_PMUD.BLL;
 using System;
 using System.Linq;
 using System.Windows.Forms;
@@ -8,6 +7,7 @@ namespace OEL_PMUD
 {
     public partial class FormUser : Form
     {
+        private readonly UserBLL _userBLL = new UserBLL();
         private string? _selectedUserId = null;
 
         public FormUser()
@@ -20,6 +20,10 @@ namespace OEL_PMUD
             dgvUsers.MultiSelect = false;
             dgvUsers.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
 
+            if (cboRole.Items.Count == 0)
+            {
+                cboRole.Items.AddRange(new object[] { "Student", "Admin" });
+            }
             if (cboRole.Items.Count > 0 && cboRole.SelectedIndex < 0)
             {
                 cboRole.SelectedIndex = 0;
@@ -44,22 +48,7 @@ namespace OEL_PMUD
         {
             try
             {
-                using var db = new Appdbcontext();
-                var query = db.Users.AsQueryable();
-
-                if (!string.IsNullOrWhiteSpace(keyword))
-                {
-                    string kw = keyword.Trim().ToLower();
-                    query = query.Where(u =>
-                        (u.Id != null && u.Id.ToLower().Contains(kw)) ||
-                        (u.Fullname != null && u.Fullname.ToLower().Contains(kw)) ||
-                        (u.Email != null && u.Email.ToLower().Contains(kw)) ||
-                        (u.Phone != null && u.Phone.ToLower().Contains(kw)));
-                }
-
-                dgvUsers.DataSource = query
-                    .OrderBy(u => u.Role)
-                    .ThenBy(u => u.Id)
+                dgvUsers.DataSource = _userBLL.GetUsers(keyword)
                     .Select(u => new
                     {
                         u.Id,
@@ -87,8 +76,7 @@ namespace OEL_PMUD
 
             try
             {
-                using var db = new Appdbcontext();
-                var user = db.Users.FirstOrDefault(u => u.Id == _selectedUserId);
+                var user = _userBLL.GetUserById(_selectedUserId);
                 if (user == null) return;
 
                 txtID.Text = user.Id;
@@ -130,30 +118,19 @@ namespace OEL_PMUD
 
             try
             {
-                using var db = new Appdbcontext();
-                if (db.Users.Any(u => u.Id == id || u.Email == email))
-                {
-                    MessageBox.Show("Mã ID hoặc Email đã tồn tại!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
-                var user = new User
-                {
-                    Id = id,
-                    Fullname = fullname,
-                    Email = email,
-                    Phone = phone,
-                    Passwordhash = password,
-                    Role = role,
-                    Createdat = DateTime.Now
-                };
-
-                db.Users.Add(user);
-                db.SaveChanges();
+                _userBLL.AddUser(id, fullname, email, phone, password, role);
 
                 ClearForm();
                 LoadUsers(txtSearch.Text);
                 MessageBox.Show("Thêm tài khoản thành công!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(ex.Message, "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (InvalidOperationException ex)
+            {
+                MessageBox.Show(ex.Message, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {
@@ -183,28 +160,18 @@ namespace OEL_PMUD
 
             try
             {
-                using var db = new Appdbcontext();
-                var user = db.Users.FirstOrDefault(u => u.Id == _selectedUserId);
-                if (user == null) return;
+                _userBLL.UpdateUser(_selectedUserId, fullname, email, phone, password, role);
 
-                if (db.Users.Any(u => u.Email == email && u.Id != _selectedUserId))
-                {
-                    MessageBox.Show("Email này đã được dùng bởi tài khoản khác!", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
-                user.Fullname = fullname;
-                user.Email = email;
-                user.Phone = phone;
-                user.Role = role;
-                if (!string.IsNullOrEmpty(password))
-                {
-                    user.Passwordhash = password;
-                }
-
-                db.SaveChanges();
                 LoadUsers(txtSearch.Text);
                 MessageBox.Show("Cập nhật tài khoản thành công!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(ex.Message, "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (InvalidOperationException ex)
+            {
+                MessageBox.Show(ex.Message, "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {
@@ -231,16 +198,15 @@ namespace OEL_PMUD
 
             try
             {
-                using var db = new Appdbcontext();
-                var user = db.Users.FirstOrDefault(u => u.Id == _selectedUserId);
-                if (user == null) return;
-
-                db.Users.Remove(user);
-                db.SaveChanges();
+                _userBLL.DeleteUser(_selectedUserId, Session.CurrentUser?.Id);
 
                 ClearForm();
                 LoadUsers(txtSearch.Text);
                 MessageBox.Show("Đã xóa tài khoản!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (InvalidOperationException ex)
+            {
+                MessageBox.Show(ex.Message, "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {

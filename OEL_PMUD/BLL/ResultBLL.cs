@@ -18,6 +18,16 @@ namespace OEL_PMUD.BLL
             return _resultRepository.GetResults(studentId);
         }
 
+        public List<StudentResultDTO> GetStudentResults(string? userId, string? email, string? fullName)
+        {
+            return _resultRepository.GetStudentResultsForUser(userId, email, fullName);
+        }
+
+        public ResultRepository.AdminResultDashboardData GetAdminDashboardData()
+        {
+            return _resultRepository.GetAdminDashboardData();
+        }
+
         public void DeleteResult(int resultId)
         {
             _resultRepository.DeleteResult(resultId);

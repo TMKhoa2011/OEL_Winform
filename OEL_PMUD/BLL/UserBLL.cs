@@ -1,6 +1,6 @@
 ﻿using OEL_PMUD.DAL;
 using OEL_PMUD.DTO;
-using OEL_PMUD.Models;
+using System;
 using System.Collections.Generic;
 
 namespace OEL_PMUD.BLL
@@ -14,53 +14,110 @@ namespace OEL_PMUD.BLL
             _userRepository.WarmUp();
         }
 
-        public User? Login(string account, string password)
+        public UserDTO? Login(string account, string password)
         {
-            if (string.IsNullOrWhiteSpace(account) || string.IsNullOrWhiteSpace(password))
+            if (string.IsNullOrWhiteSpace(account) || string.IsNullOrEmpty(password))
                 return null;
 
-            return _userRepository.Authenticate(account, password);
+            return _userRepository.Authenticate(account.Trim(), password);
         }
 
         public bool ResetPassword(string email, string phone, string newPassword)
         {
-            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(phone) || string.IsNullOrWhiteSpace(newPassword))
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(phone) || string.IsNullOrEmpty(newPassword))
                 return false;
 
-            return _userRepository.ResetPassword(email, phone, newPassword);
+            return _userRepository.ResetPasswordByEmailAndPhone(email.Trim(), phone.Trim(), newPassword);
         }
 
-        public List<UserDTO> GetUsers()
+        public List<UserDTO> GetUsers(string? keyword = null)
         {
-            return _userRepository.GetAllUsers();
+            return _userRepository.GetUsers(keyword);
         }
 
-        public string CreateUser(string fullname, string email, string password, string role, string phone = "")
+        public UserDTO? GetUserById(string userId)
         {
-            return _userRepository.AddUser(
-                fullname.Trim(),
-                email.Trim(),
-                password,
-                string.IsNullOrWhiteSpace(role) ? "Student" : role.Trim(),
-                phone.Trim()
-            );
+            if (string.IsNullOrWhiteSpace(userId)) return null;
+            return _userRepository.GetUserById(userId.Trim());
         }
 
-        public void UpdateUser(string userId, string fullname, string email, string role, string phone = "", string? newPassword = null)
+        public void AddUser(string id, string fullname, string email, string phone, string password, string role)
         {
-            _userRepository.UpdateUser(
-                userId,
-                fullname.Trim(),
-                email.Trim(),
-                string.IsNullOrWhiteSpace(role) ? "Student" : role.Trim(),
-                phone.Trim(),
-                newPassword
-            );
+            string cleanId = id.Trim();
+            string cleanName = fullname.Trim();
+            string cleanEmail = email.Trim();
+            string cleanPhone = phone.Trim();
+            string cleanPassword = password.Trim();
+            string cleanRole = string.IsNullOrWhiteSpace(role) ? "Student" : role.Trim();
+
+            if (string.IsNullOrEmpty(cleanName) || string.IsNullOrEmpty(cleanEmail) || string.IsNullOrEmpty(cleanPassword))
+            {
+                throw new ArgumentException("Vui lòng nhập đầy đủ Họ tên, Email và Mật khẩu!");
+            }
+
+            if (_userRepository.IsIdOrEmailExists(cleanId, cleanEmail))
+            {
+                throw new InvalidOperationException("Mã ID hoặc Email đã tồn tại!");
+            }
+
+            var dto = new UserDTO
+            {
+                Id = cleanId,
+                Fullname = cleanName,
+                Email = cleanEmail,
+                Phone = cleanPhone,
+                Passwordhash = cleanPassword,
+                Role = cleanRole,
+                Createdat = DateTime.Now
+            };
+
+            _userRepository.AddUser(dto);
         }
 
-        public void DeleteUser(string userId)
+        public bool UpdateUser(string id, string fullname, string email, string phone, string password, string role)
         {
-            _userRepository.DeleteUser(userId);
+            string cleanId = id.Trim();
+            string cleanName = fullname.Trim();
+            string cleanEmail = email.Trim();
+            string cleanPhone = phone.Trim();
+            string cleanPassword = password.Trim();
+            string cleanRole = string.IsNullOrWhiteSpace(role) ? "Student" : role.Trim();
+
+            if (string.IsNullOrEmpty(cleanName) || string.IsNullOrEmpty(cleanEmail))
+            {
+                throw new ArgumentException("Họ tên và Email không được để trống!");
+            }
+
+            if (_userRepository.IsEmailUsedByOther(cleanEmail, cleanId))
+            {
+                throw new InvalidOperationException("Email này đã được dùng bởi tài khoản khác!");
+            }
+
+            var dto = new UserDTO
+            {
+                Id = cleanId,
+                Fullname = cleanName,
+                Email = cleanEmail,
+                Phone = cleanPhone,
+                Passwordhash = cleanPassword,
+                Role = cleanRole
+            };
+
+            return _userRepository.UpdateUser(dto);
+        }
+
+        public bool DeleteUser(string userId, string? currentLoggedInUserId = null)
+        {
+            string cleanId = userId.Trim();
+            if (string.IsNullOrEmpty(cleanId)) return false;
+
+            if (!string.IsNullOrWhiteSpace(currentLoggedInUserId) &&
+                string.Equals(currentLoggedInUserId.Trim(), cleanId, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Không thể xóa tài khoản đang đăng nhập!");
+            }
+
+            return _userRepository.DeleteUser(cleanId);
         }
     }
 }

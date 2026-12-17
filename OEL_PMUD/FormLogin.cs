@@ -17,14 +17,12 @@ namespace OEL_PMUD
             this.AcceptButton = btnLogin;
             this.Load += FormLogin_Load;
 
-            // Tránh gắn trùng sự kiện Click nếu Designer hoặc code khác đã gắn sẵn
             btnLogin.Click -= btnLogin_Click;
             btnLogin.Click += btnLogin_Click;
         }
 
         private void FormLogin_Load(object? sender, EventArgs e)
         {
-            // Làm ấm kết nối EF Core + SQL Server ở nền để lần bấm Login đầu không bị khựng lâu
             _ = Task.Run(() =>
             {
                 try
@@ -33,7 +31,6 @@ namespace OEL_PMUD
                 }
                 catch
                 {
-                    // Bỏ qua lỗi khởi tạo ngầm; lỗi thật sẽ báo rõ khi bấm Login
                 }
             });
         }

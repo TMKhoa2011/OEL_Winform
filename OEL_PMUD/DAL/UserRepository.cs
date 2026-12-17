@@ -16,31 +16,36 @@ namespace OEL_PMUD.DAL
             _ = db.Users.AsNoTracking().Any();
         }
 
-        public User? Authenticate(string account, string password)
+        public UserDTO? Authenticate(string account, string password)
         {
             using var db = new Appdbcontext();
-            OelSampleData.EnsureSeededToDatabase(db);
-
-            string key = account.Trim().ToLower();
+            string cleanAccount = account.Trim();
 
             return db.Users
                 .AsNoTracking()
-                .FirstOrDefault(u =>
-                    ((u.Email != null && u.Email.ToLower() == key) ||
-                     (u.Phone != null && u.Phone.ToLower() == key)) &&
-                    u.Passwordhash == password);
+                .Where(u =>
+                    (u.Email == cleanAccount || u.Phone == cleanAccount || u.Id == cleanAccount) &&
+                    u.Passwordhash == password)
+                .Select(u => new UserDTO
+                {
+                    Id = u.Id,
+                    Fullname = u.Fullname ?? string.Empty,
+                    Email = u.Email ?? string.Empty,
+                    Phone = u.Phone ?? string.Empty,
+                    Passwordhash = u.Passwordhash ?? string.Empty,
+                    Role = u.Role ?? string.Empty,
+                    Createdat = u.Createdat
+                })
+                .FirstOrDefault();
         }
 
-        public bool ResetPassword(string email, string phone, string newPassword)
+        public bool ResetPasswordByEmailAndPhone(string email, string phone, string newPassword)
         {
             using var db = new Appdbcontext();
-            string cleanEmail = email.Trim().ToLower();
+            string cleanEmail = email.Trim();
             string cleanPhone = phone.Trim();
 
-            var user = db.Users.FirstOrDefault(u =>
-                u.Email != null && u.Email.ToLower() == cleanEmail &&
-                u.Phone == cleanPhone);
-
+            var user = db.Users.FirstOrDefault(u => u.Email == cleanEmail && u.Phone == cleanPhone);
             if (user == null) return false;
 
             user.Passwordhash = newPassword;
@@ -48,71 +53,115 @@ namespace OEL_PMUD.DAL
             return true;
         }
 
-        public List<UserDTO> GetAllUsers()
+        public List<UserDTO> GetUsers(string? keyword = null)
         {
             using var db = new Appdbcontext();
-            return db.Users
-                .AsNoTracking()
-                .OrderByDescending(u => u.Createdat)
-                .ThenBy(u => u.Fullname)
+            var query = db.Users.AsNoTracking().AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                string kw = keyword.Trim().ToLower();
+                query = query.Where(u =>
+                    (u.Id != null && u.Id.ToLower().Contains(kw)) ||
+                    (u.Fullname != null && u.Fullname.ToLower().Contains(kw)) ||
+                    (u.Email != null && u.Email.ToLower().Contains(kw)) ||
+                    (u.Phone != null && u.Phone.ToLower().Contains(kw)));
+            }
+
+            return query
+                .OrderBy(u => u.Role)
+                .ThenBy(u => u.Id)
                 .Select(u => new UserDTO
                 {
                     Id = u.Id,
                     Fullname = u.Fullname ?? string.Empty,
                     Email = u.Email ?? string.Empty,
-                    Role = u.Role ?? string.Empty,
                     Phone = u.Phone ?? string.Empty,
+                    Passwordhash = u.Passwordhash ?? string.Empty,
+                    Role = u.Role ?? string.Empty,
                     Createdat = u.Createdat
                 })
                 .ToList();
         }
 
-        public string AddUser(string fullname, string email, string password, string role, string phone)
+        public UserDTO? GetUserById(string userId)
+        {
+            using var db = new Appdbcontext();
+            return db.Users
+                .AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => new UserDTO
+                {
+                    Id = u.Id,
+                    Fullname = u.Fullname ?? string.Empty,
+                    Email = u.Email ?? string.Empty,
+                    Phone = u.Phone ?? string.Empty,
+                    Passwordhash = u.Passwordhash ?? string.Empty,
+                    Role = u.Role ?? string.Empty,
+                    Createdat = u.Createdat
+                })
+                .FirstOrDefault();
+        }
+
+        public bool IsIdOrEmailExists(string id, string email)
+        {
+            using var db = new Appdbcontext();
+            return db.Users.Any(u => u.Id == id || u.Email == email);
+        }
+
+        public bool IsEmailUsedByOther(string email, string excludeUserId)
+        {
+            using var db = new Appdbcontext();
+            return db.Users.Any(u => u.Email == email && u.Id != excludeUserId);
+        }
+
+        public void AddUser(UserDTO dto)
         {
             using var db = new Appdbcontext();
             var user = new User
             {
-                Id = Guid.NewGuid().ToString(),
-                Fullname = fullname,
-                Email = email,
-                Passwordhash = password,
-                Role = role,
-                Phone = phone,
-                Createdat = DateTime.Now
+                Id = dto.Id,
+                Fullname = dto.Fullname ?? string.Empty,
+                Email = dto.Email ?? string.Empty,
+                Phone = dto.Phone,
+                Passwordhash = dto.Passwordhash ?? string.Empty,
+                Role = string.IsNullOrWhiteSpace(dto.Role) ? "Student" : dto.Role,
+                Createdat = dto.Createdat == default ? DateTime.Now : dto.Createdat
             };
 
             db.Users.Add(user);
             db.SaveChanges();
-            return user.Id;
         }
 
-        public void UpdateUser(string userId, string fullname, string email, string role, string phone, string? newPassword = null)
+        public bool UpdateUser(UserDTO dto)
         {
             using var db = new Appdbcontext();
-            var user = db.Users.FirstOrDefault(u => u.Id == userId);
-            if (user == null) return;
+            var user = db.Users.FirstOrDefault(u => u.Id == dto.Id);
+            if (user == null) return false;
 
-            user.Fullname = fullname;
-            user.Email = email;
-            user.Role = role;
-            user.Phone = phone;
+            user.Fullname = dto.Fullname ?? string.Empty;
+            user.Email = dto.Email ?? string.Empty;
+            user.Phone = dto.Phone;
+            user.Role = string.IsNullOrWhiteSpace(dto.Role) ? "Student" : dto.Role;
 
-            if (!string.IsNullOrWhiteSpace(newPassword))
+            if (!string.IsNullOrEmpty(dto.Passwordhash))
             {
-                user.Passwordhash = newPassword;
+                user.Passwordhash = dto.Passwordhash;
             }
 
             db.SaveChanges();
+            return true;
         }
 
-        public void DeleteUser(string userId)
+        public bool DeleteUser(string userId)
         {
             using var db = new Appdbcontext();
             var user = db.Users.FirstOrDefault(u => u.Id == userId);
-            if (user == null) return;
+            if (user == null) return false;
 
             db.Users.Remove(user);
             db.SaveChanges();
+            return true;
         }
     }
 }
