@@ -2,15 +2,8 @@
 {
     partial class FormForgotPassword
     {
-        /// <summary>
-        /// Required designer variable.
-        /// </summary>
         private System.ComponentModel.IContainer components = null;
 
-        /// <summary>
-        /// Clean up any resources being used.
-        /// </summary>
-        /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
         protected override void Dispose(bool disposing)
         {
             if (disposing && (components != null))
@@ -22,12 +15,11 @@
 
         #region Windows Form Designer generated code
 
-        /// <summary>
-        /// Required method for Designer support - do not modify
-        /// the contents of this method with the code editor.
-        /// </summary>
         private void InitializeComponent()
         {
+            pnlLeftBrand = new Panel();
+            picBrandLogo = new PictureBox();
+            pnlRightContent = new Panel();
             lblResetpassword = new Label();
             lblEmail = new Label();
             txtEmail = new TextBox();
@@ -37,116 +29,169 @@
             txtNewpassword = new TextBox();
             btnResetpassword = new Button();
             btnBack = new Button();
+            pnlLeftBrand.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)picBrandLogo).BeginInit();
+            pnlRightContent.SuspendLayout();
             SuspendLayout();
-            // 
+            //
+            // pnlLeftBrand
+            //
+            pnlLeftBrand.BackColor = System.Drawing.Color.FromArgb(153, 27, 27);
+            pnlLeftBrand.Controls.Add(picBrandLogo);
+            pnlLeftBrand.Dock = DockStyle.Left;
+            pnlLeftBrand.Location = new Point(0, 0);
+            pnlLeftBrand.Name = "pnlLeftBrand";
+            pnlLeftBrand.Size = new Size(340, 520);
+            pnlLeftBrand.TabIndex = 0;
+            //
+            // picBrandLogo
+            //
+            picBrandLogo.BackColor = System.Drawing.Color.FromArgb(153, 27, 27);
+            picBrandLogo.Dock = DockStyle.Fill;
+            picBrandLogo.Location = new Point(0, 0);
+            picBrandLogo.Name = "picBrandLogo";
+            picBrandLogo.Size = new Size(340, 520);
+            picBrandLogo.SizeMode = PictureBoxSizeMode.Zoom;
+            picBrandLogo.TabIndex = 0;
+            picBrandLogo.TabStop = false;
+            //
+            // pnlRightContent
+            //
+            pnlRightContent.BackColor = System.Drawing.Color.White;
+            pnlRightContent.Controls.Add(btnBack);
+            pnlRightContent.Controls.Add(btnResetpassword);
+            pnlRightContent.Controls.Add(txtNewpassword);
+            pnlRightContent.Controls.Add(lblNewpassword);
+            pnlRightContent.Controls.Add(txtPhonenumber);
+            pnlRightContent.Controls.Add(lblPhonenumber);
+            pnlRightContent.Controls.Add(txtEmail);
+            pnlRightContent.Controls.Add(lblEmail);
+            pnlRightContent.Controls.Add(lblResetpassword);
+            pnlRightContent.Dock = DockStyle.Fill;
+            pnlRightContent.Location = new Point(340, 0);
+            pnlRightContent.Name = "pnlRightContent";
+            pnlRightContent.Size = new Size(560, 520);
+            pnlRightContent.TabIndex = 1;
+            //
             // lblResetpassword
-            // 
+            //
             lblResetpassword.AutoSize = true;
-            lblResetpassword.Font = new Font("Segoe UI", 10F);
-            lblResetpassword.Location = new Point(280, 30);
+            lblResetpassword.Font = new Font("Segoe UI", 22F, FontStyle.Bold);
+            lblResetpassword.ForeColor = System.Drawing.Color.FromArgb(185, 28, 28);
+            lblResetpassword.Location = new Point(56, 38);
             lblResetpassword.Name = "lblResetpassword";
-            lblResetpassword.Size = new Size(150, 23);
+            lblResetpassword.Size = new Size(254, 50);
             lblResetpassword.TabIndex = 0;
-            lblResetpassword.Text = "RESET PASSWORD";
-            // 
+            lblResetpassword.Text = "Quên mật khẩu";
+            //
             // lblEmail
-            // 
+            //
             lblEmail.AutoSize = true;
-            lblEmail.Font = new Font("Segoe UI", 10F);
-            lblEmail.Location = new Point(56, 86);
+            lblEmail.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            lblEmail.ForeColor = System.Drawing.Color.FromArgb(30, 41, 59);
+            lblEmail.Location = new Point(58, 118);
             lblEmail.Name = "lblEmail";
-            lblEmail.Size = new Size(140, 23);
+            lblEmail.Size = new Size(146, 24);
             lblEmail.TabIndex = 1;
-            lblEmail.Text = "Registered Email:";
-            // 
+            lblEmail.Text = "Registered Email";
+            //
             // txtEmail
-            // 
-            txtEmail.Font = new Font("Segoe UI", 10F);
-            txtEmail.Location = new Point(202, 83);
+            //
+            txtEmail.BorderStyle = BorderStyle.FixedSingle;
+            txtEmail.Font = new Font("Segoe UI", 11F);
+            txtEmail.Location = new Point(58, 148);
             txtEmail.Name = "txtEmail";
-            txtEmail.Size = new Size(410, 30);
+            txtEmail.Size = new Size(444, 33);
             txtEmail.TabIndex = 2;
-            // 
+            //
             // lblPhonenumber
-            // 
+            //
             lblPhonenumber.AutoSize = true;
-            lblPhonenumber.Font = new Font("Segoe UI", 10F);
-            lblPhonenumber.Location = new Point(56, 141);
+            lblPhonenumber.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            lblPhonenumber.ForeColor = System.Drawing.Color.FromArgb(30, 41, 59);
+            lblPhonenumber.Location = new Point(58, 198);
             lblPhonenumber.Name = "lblPhonenumber";
-            lblPhonenumber.Size = new Size(131, 23);
+            lblPhonenumber.Size = new Size(134, 24);
             lblPhonenumber.TabIndex = 3;
-            lblPhonenumber.Text = "Phone Number:";
-            // 
+            lblPhonenumber.Text = "Phone Number";
+            //
             // txtPhonenumber
-            // 
-            txtPhonenumber.Font = new Font("Segoe UI", 10F);
-            txtPhonenumber.Location = new Point(202, 138);
+            //
+            txtPhonenumber.BorderStyle = BorderStyle.FixedSingle;
+            txtPhonenumber.Font = new Font("Segoe UI", 11F);
+            txtPhonenumber.Location = new Point(58, 228);
             txtPhonenumber.Name = "txtPhonenumber";
-            txtPhonenumber.Size = new Size(410, 30);
+            txtPhonenumber.Size = new Size(444, 33);
             txtPhonenumber.TabIndex = 4;
-            // 
+            //
             // lblNewpassword
-            // 
+            //
             lblNewpassword.AutoSize = true;
-            lblNewpassword.Font = new Font("Segoe UI", 10F);
-            lblNewpassword.Location = new Point(56, 199);
+            lblNewpassword.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            lblNewpassword.ForeColor = System.Drawing.Color.FromArgb(30, 41, 59);
+            lblNewpassword.Location = new Point(58, 278);
             lblNewpassword.Name = "lblNewpassword";
-            lblNewpassword.Size = new Size(123, 23);
+            lblNewpassword.Size = new Size(127, 24);
             lblNewpassword.TabIndex = 5;
-            lblNewpassword.Text = "New Password:";
-            // 
+            lblNewpassword.Text = "New Password";
+            //
             // txtNewpassword
-            // 
-            txtNewpassword.Font = new Font("Segoe UI", 10F);
-            txtNewpassword.Location = new Point(202, 196);
+            //
+            txtNewpassword.BorderStyle = BorderStyle.FixedSingle;
+            txtNewpassword.Font = new Font("Segoe UI", 11F);
+            txtNewpassword.Location = new Point(58, 308);
             txtNewpassword.Name = "txtNewpassword";
-            txtNewpassword.Size = new Size(410, 30);
+            txtNewpassword.Size = new Size(444, 33);
             txtNewpassword.TabIndex = 6;
-            // 
+            txtNewpassword.UseSystemPasswordChar = true;
+            //
             // btnResetpassword
-            // 
-            btnResetpassword.Font = new Font("Segoe UI", 10F);
-            btnResetpassword.Location = new Point(299, 248);
+            //
+            btnResetpassword.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            btnResetpassword.Location = new Point(58, 372);
             btnResetpassword.Name = "btnResetpassword";
-            btnResetpassword.Size = new Size(162, 48);
+            btnResetpassword.Size = new Size(444, 52);
             btnResetpassword.TabIndex = 7;
             btnResetpassword.Text = "Reset Password";
-            btnResetpassword.UseVisualStyleBackColor = true;
+            btnResetpassword.UseVisualStyleBackColor = false;
             btnResetpassword.Click += btnReset_Click;
-            // 
+            //
             // btnBack
-            // 
-            btnBack.Font = new Font("Segoe UI", 10F);
-            btnBack.Location = new Point(655, 400);
+            //
+            btnBack.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnBack.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            btnBack.Location = new Point(362, 448);
             btnBack.Name = "btnBack";
-            btnBack.Size = new Size(133, 38);
+            btnBack.Size = new Size(140, 46);
             btnBack.TabIndex = 8;
             btnBack.Text = "Back to Login";
-            btnBack.UseVisualStyleBackColor = true;
+            btnBack.UseVisualStyleBackColor = false;
             btnBack.Click += btnBack_Click;
-            // 
+            //
             // FormForgotPassword
-            // 
+            //
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 450);
-            Controls.Add(btnBack);
-            Controls.Add(btnResetpassword);
-            Controls.Add(txtNewpassword);
-            Controls.Add(lblNewpassword);
-            Controls.Add(txtPhonenumber);
-            Controls.Add(lblPhonenumber);
-            Controls.Add(txtEmail);
-            Controls.Add(lblEmail);
-            Controls.Add(lblResetpassword);
+            ClientSize = new Size(900, 520);
+            Controls.Add(pnlRightContent);
+            Controls.Add(pnlLeftBrand);
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
             Name = "FormForgotPassword";
-            Text = "FormForgotPassword";
+            StartPosition = FormStartPosition.CenterScreen;
+            Text = "OEL_PMUD - Forgot Password";
+            pnlLeftBrand.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)picBrandLogo).EndInit();
+            pnlRightContent.ResumeLayout(false);
+            pnlRightContent.PerformLayout();
             ResumeLayout(false);
-            PerformLayout();
         }
 
         #endregion
 
+        private Panel pnlLeftBrand;
+        private PictureBox picBrandLogo;
+        private Panel pnlRightContent;
         private Label lblResetpassword;
         private Label lblEmail;
         private TextBox txtEmail;

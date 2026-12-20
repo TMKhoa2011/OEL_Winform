@@ -29,150 +29,205 @@
         private void InitializeComponent()
         {
             lblSelectquestion = new Label();
+            pnlQuestionBox = new Panel();
             cbSelectquestion = new ComboBox();
-            dgvOptions = new DataGridView();
             lblOptiontext = new Label();
+            pnlOptionTextBox = new Panel();
             txtOptiontext = new TextBox();
             chkIscorrect = new CheckBox();
+            pnlGridCard = new Panel();
+            dgvOptions = new DataGridView();
             btnAdd = new Button();
-            btnDelete = new Button();
             btnUpdate = new Button();
+            btnDelete = new Button();
             btnClear = new Button();
             btnBack = new Button();
+            pnlQuestionBox.SuspendLayout();
+            pnlOptionTextBox.SuspendLayout();
+            pnlGridCard.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvOptions).BeginInit();
             SuspendLayout();
-            // 
+            //
             // lblSelectquestion
-            // 
+            //
             lblSelectquestion.AutoSize = true;
-            lblSelectquestion.Font = new Font("Segoe UI", 10F);
-            lblSelectquestion.Location = new Point(12, 25);
+            lblSelectquestion.BackColor = System.Drawing.Color.Transparent;
+            lblSelectquestion.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            lblSelectquestion.ForeColor = System.Drawing.Color.FromArgb(30, 41, 59);
+            lblSelectquestion.Location = new Point(28, 30);
             lblSelectquestion.Name = "lblSelectquestion";
-            lblSelectquestion.Size = new Size(129, 23);
+            lblSelectquestion.Size = new Size(144, 24);
             lblSelectquestion.TabIndex = 0;
             lblSelectquestion.Text = "Select Question";
-            // 
+            //
+            // pnlQuestionBox
+            //
+            pnlQuestionBox.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pnlQuestionBox.Controls.Add(cbSelectquestion);
+            pnlQuestionBox.Location = new Point(192, 20);
+            pnlQuestionBox.Name = "pnlQuestionBox";
+            pnlQuestionBox.Size = new Size(644, 44);
+            //
             // cbSelectquestion
-            // 
-            cbSelectquestion.Font = new Font("Segoe UI", 10F);
+            //
+            cbSelectquestion.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            cbSelectquestion.DropDownStyle = ComboBoxStyle.DropDownList;
+            cbSelectquestion.FlatStyle = FlatStyle.Flat;
+            cbSelectquestion.Font = new Font("Segoe UI", 10.5F);
             cbSelectquestion.FormattingEnabled = true;
-            cbSelectquestion.Location = new Point(147, 22);
+            cbSelectquestion.Location = new Point(14, 8);
             cbSelectquestion.Name = "cbSelectquestion";
-            cbSelectquestion.Size = new Size(583, 31);
+            cbSelectquestion.Size = new Size(616, 28);
             cbSelectquestion.TabIndex = 1;
             cbSelectquestion.SelectedIndexChanged += cbSelectquestion_SelectedIndexChanged;
-            // 
-            // dgvOptions
-            // 
-            dgvOptions.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvOptions.Location = new Point(14, 171);
-            dgvOptions.Name = "dgvOptions";
-            dgvOptions.RowHeadersWidth = 51;
-            dgvOptions.Size = new Size(750, 334);
-            dgvOptions.TabIndex = 2;
-            dgvOptions.CellClick += dgvOptions_CellClick;
-            // 
+            //
             // lblOptiontext
-            // 
+            //
             lblOptiontext.AutoSize = true;
-            lblOptiontext.Font = new Font("Segoe UI", 10F);
-            lblOptiontext.Location = new Point(12, 81);
+            lblOptiontext.BackColor = System.Drawing.Color.Transparent;
+            lblOptiontext.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            lblOptiontext.ForeColor = System.Drawing.Color.FromArgb(30, 41, 59);
+            lblOptiontext.Location = new Point(28, 88);
             lblOptiontext.Name = "lblOptiontext";
-            lblOptiontext.Size = new Size(98, 23);
+            lblOptiontext.Size = new Size(110, 24);
             lblOptiontext.TabIndex = 3;
             lblOptiontext.Text = "Option Text";
-            // 
+            //
+            // pnlOptionTextBox
+            //
+            pnlOptionTextBox.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pnlOptionTextBox.Controls.Add(txtOptiontext);
+            pnlOptionTextBox.Location = new Point(192, 78);
+            pnlOptionTextBox.Name = "pnlOptionTextBox";
+            pnlOptionTextBox.Size = new Size(644, 44);
+            //
             // txtOptiontext
-            // 
-            txtOptiontext.Font = new Font("Segoe UI", 10F);
-            txtOptiontext.Location = new Point(147, 78);
+            //
+            txtOptiontext.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            txtOptiontext.BorderStyle = BorderStyle.None;
+            txtOptiontext.Font = new Font("Segoe UI", 10.5F);
+            txtOptiontext.Location = new Point(14, 10);
             txtOptiontext.Name = "txtOptiontext";
-            txtOptiontext.Size = new Size(583, 30);
+            txtOptiontext.Size = new Size(616, 24);
             txtOptiontext.TabIndex = 4;
-            // 
+            //
             // chkIscorrect
-            // 
+            //
             chkIscorrect.AutoSize = true;
-            chkIscorrect.Location = new Point(147, 124);
+            chkIscorrect.BackColor = System.Drawing.Color.Transparent;
+            chkIscorrect.Font = new Font("Segoe UI", 10F);
+            chkIscorrect.ForeColor = System.Drawing.Color.FromArgb(30, 41, 59);
+            chkIscorrect.Location = new Point(192, 136);
             chkIscorrect.Name = "chkIscorrect";
-            chkIscorrect.Size = new Size(145, 24);
+            chkIscorrect.Size = new Size(165, 27);
             chkIscorrect.TabIndex = 5;
             chkIscorrect.Text = "Is Correct Answer";
-            chkIscorrect.UseVisualStyleBackColor = true;
-            // 
+            chkIscorrect.UseVisualStyleBackColor = false;
+            //
+            // pnlGridCard
+            //
+            pnlGridCard.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            pnlGridCard.Controls.Add(dgvOptions);
+            pnlGridCard.Location = new Point(28, 180);
+            pnlGridCard.Name = "pnlGridCard";
+            pnlGridCard.Padding = new Padding(2);
+            pnlGridCard.Size = new Size(808, 456);
+            pnlGridCard.TabIndex = 2;
+            //
+            // dgvOptions
+            //
+            dgvOptions.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            dgvOptions.Dock = DockStyle.Fill;
+            dgvOptions.Location = new Point(2, 2);
+            dgvOptions.Name = "dgvOptions";
+            dgvOptions.RowHeadersWidth = 51;
+            dgvOptions.Size = new Size(804, 452);
+            dgvOptions.TabIndex = 0;
+            dgvOptions.CellClick += dgvOptions_CellClick;
+            //
             // btnAdd
-            // 
-            btnAdd.Font = new Font("Segoe UI", 10F);
-            btnAdd.Location = new Point(770, 171);
+            //
+            btnAdd.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnAdd.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            btnAdd.Location = new Point(856, 180);
             btnAdd.Name = "btnAdd";
-            btnAdd.Size = new Size(111, 41);
+            btnAdd.Size = new Size(164, 54);
             btnAdd.TabIndex = 6;
             btnAdd.Text = "Add";
             btnAdd.UseVisualStyleBackColor = true;
             btnAdd.Click += btnAdd_Click;
-            // 
-            // btnDelete
-            // 
-            btnDelete.Font = new Font("Segoe UI", 10F);
-            btnDelete.Location = new Point(770, 329);
-            btnDelete.Name = "btnDelete";
-            btnDelete.Size = new Size(111, 43);
-            btnDelete.TabIndex = 7;
-            btnDelete.Text = "Delete";
-            btnDelete.UseVisualStyleBackColor = true;
-            btnDelete.Click += btnDelete_Click;
-            // 
+            //
             // btnUpdate
-            // 
-            btnUpdate.Font = new Font("Segoe UI", 10F);
-            btnUpdate.Location = new Point(770, 250);
+            //
+            btnUpdate.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnUpdate.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            btnUpdate.Location = new Point(856, 246);
             btnUpdate.Name = "btnUpdate";
-            btnUpdate.Size = new Size(111, 42);
+            btnUpdate.Size = new Size(164, 54);
             btnUpdate.TabIndex = 8;
             btnUpdate.Text = "Update";
             btnUpdate.UseVisualStyleBackColor = true;
             btnUpdate.Click += btnUpdate_Click;
-            // 
+            //
+            // btnDelete
+            //
+            btnDelete.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnDelete.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            btnDelete.Location = new Point(856, 312);
+            btnDelete.Name = "btnDelete";
+            btnDelete.Size = new Size(164, 54);
+            btnDelete.TabIndex = 7;
+            btnDelete.Text = "Delete";
+            btnDelete.UseVisualStyleBackColor = true;
+            btnDelete.Click += btnDelete_Click;
+            //
             // btnClear
-            // 
-            btnClear.Font = new Font("Segoe UI", 10F);
-            btnClear.Location = new Point(770, 404);
+            //
+            btnClear.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnClear.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            btnClear.Location = new Point(856, 378);
             btnClear.Name = "btnClear";
-            btnClear.Size = new Size(111, 42);
+            btnClear.Size = new Size(164, 54);
             btnClear.TabIndex = 9;
             btnClear.Text = "Clear";
             btnClear.UseVisualStyleBackColor = true;
             btnClear.Click += btnClear_Click;
-            // 
+            //
             // btnBack
-            // 
-            btnBack.Font = new Font("Segoe UI", 10F);
-            btnBack.Location = new Point(770, 476);
+            //
+            btnBack.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnBack.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            btnBack.Location = new Point(856, 582);
             btnBack.Name = "btnBack";
-            btnBack.Size = new Size(111, 29);
+            btnBack.Size = new Size(164, 54);
             btnBack.TabIndex = 10;
             btnBack.Text = "Back";
-            btnBack.UseVisualStyleBackColor = true;
+            btnBack.UseVisualStyleBackColor = false;
             btnBack.Click += btnBack_Click;
-            // 
+            //
             // FormOption
-            // 
+            //
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(893, 517);
+            ClientSize = new Size(1044, 660);
             Controls.Add(btnBack);
             Controls.Add(btnClear);
             Controls.Add(btnUpdate);
             Controls.Add(btnDelete);
             Controls.Add(btnAdd);
             Controls.Add(chkIscorrect);
-            Controls.Add(txtOptiontext);
+            Controls.Add(pnlOptionTextBox);
             Controls.Add(lblOptiontext);
-            Controls.Add(dgvOptions);
-            Controls.Add(cbSelectquestion);
+            Controls.Add(pnlGridCard);
+            Controls.Add(pnlQuestionBox);
             Controls.Add(lblSelectquestion);
             Name = "FormOption";
-            Text = "Manage Option";
+            StartPosition = FormStartPosition.CenterScreen;
+            Text = "K A Taec - Manage Option";
+            Load += FormOption_Load;
+            pnlQuestionBox.ResumeLayout(false);
+            pnlOptionTextBox.ResumeLayout(false);
+            pnlGridCard.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)dgvOptions).EndInit();
             ResumeLayout(false);
             PerformLayout();
@@ -181,9 +236,12 @@
         #endregion
 
         private Label lblSelectquestion;
+        private Panel pnlQuestionBox;
         private ComboBox cbSelectquestion;
         private DataGridView dgvOptions;
+        private Panel pnlGridCard;
         private Label lblOptiontext;
+        private Panel pnlOptionTextBox;
         private TextBox txtOptiontext;
         private CheckBox chkIscorrect;
         private Button btnAdd;

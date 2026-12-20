@@ -1,5 +1,8 @@
 using OEL_PMUD.BLL;
 using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -8,11 +11,14 @@ namespace OEL_PMUD
     public partial class Form1 : Form
     {
         private readonly TopicBLL _topicBLL = new TopicBLL();
+        private readonly Dictionary<TextBox, Panel> _inputBoxes = new();
+        private readonly HashSet<TextBox> _focusedInputs = new();
 
         public Form1()
         {
             InitializeComponent();
             UiTheme.Apply(this);
+            ConfigureRoundedInputs();
 
             try
             {
@@ -24,6 +30,98 @@ namespace OEL_PMUD
             }
 
             LoadTopicData();
+        }
+
+        private void ConfigureRoundedInputs()
+        {
+            StyleInputContainer(pnlTopicNameBox, txtTopicname);
+            StyleInputContainer(pnlDescriptionBox, txtDescription);
+            StyleInputContainer(pnlSearchBox, txtSearch);
+
+            pnlGridCard.BackColor = Color.White;
+            pnlGridCard.Paint -= GridCard_Paint;
+            pnlGridCard.Paint += GridCard_Paint;
+        }
+
+        private void GridCard_Paint(object? sender, PaintEventArgs e)
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            var rect = new Rectangle(0, 0, pnlGridCard.Width - 1, pnlGridCard.Height - 1);
+            using var path = GetRoundedRectPath(rect, 12);
+            using var pen = new Pen(Color.FromArgb(241, 225, 225), 1);
+            e.Graphics.DrawPath(pen, path);
+        }
+
+        private void StyleInputContainer(Panel box, TextBox txt)
+        {
+            box.BackColor = Color.White;
+            _inputBoxes[txt] = box;
+
+            // Tắt viền/màu nền hồng mà UiTheme.StyleTextBox gắn cho TextBox
+            txt.BorderStyle = BorderStyle.None;
+            txt.BackColor = Color.White;
+            txt.Location = new Point(16, Math.Max(4, (box.Height - txt.Height) / 2));
+            txt.Width = Math.Max(40, box.Width - 32);
+
+            box.Paint -= InputBox_Paint;
+            box.Paint += InputBox_Paint;
+
+            txt.Enter -= InputBox_Enter;
+            txt.Enter += InputBox_Enter;
+            txt.Leave -= InputBox_Leave;
+            txt.Leave += InputBox_Leave;
+            txt.TextChanged -= InputBox_TextChanged;
+            txt.TextChanged += InputBox_TextChanged;
+        }
+
+        private void InputBox_Paint(object? sender, PaintEventArgs e)
+        {
+            if (sender is not Panel box) return;
+            bool focused = _inputBoxes.FirstOrDefault(x => x.Value == box).Key is TextBox tb && _focusedInputs.Contains(tb);
+
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            var rect = new Rectangle(0, 0, box.Width - 1, box.Height - 1);
+            using var path = GetRoundedRectPath(rect, 12);
+            using var fill = new SolidBrush(Color.White);
+            using var pen = new Pen(
+                focused ? UiTheme.Primary : Color.FromArgb(226, 212, 212),
+                focused ? 1.5F : 1F);
+            e.Graphics.FillPath(fill, path);
+            e.Graphics.DrawPath(pen, path);
+        }
+
+        private void InputBox_Enter(object? sender, EventArgs e)
+        {
+            if (sender is not TextBox txt) return;
+            _focusedInputs.Add(txt);
+            txt.BackColor = Color.White;
+            if (_inputBoxes.TryGetValue(txt, out var box)) box.Invalidate();
+        }
+
+        private void InputBox_Leave(object? sender, EventArgs e)
+        {
+            if (sender is not TextBox txt) return;
+            _focusedInputs.Remove(txt);
+            txt.BackColor = Color.White;
+            if (_inputBoxes.TryGetValue(txt, out var box)) box.Invalidate();
+        }
+
+        private void InputBox_TextChanged(object? sender, EventArgs e)
+        {
+            if (sender is TextBox txt && txt.BackColor != Color.White)
+                txt.BackColor = Color.White;
+        }
+
+        private static GraphicsPath GetRoundedRectPath(Rectangle rect, int radius)
+        {
+            var path = new GraphicsPath();
+            int d = radius * 2;
+            path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+            path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+            path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+            path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
         }
 
         private void Form1_Load(object sender, EventArgs e)
@@ -49,13 +147,25 @@ namespace OEL_PMUD
                 dataGridView1.DataSource = topics;
 
                 if (dataGridView1.Columns["ID"] != null)
+                {
                     dataGridView1.Columns["ID"].Visible = true;
+                    dataGridView1.Columns["ID"].FillWeight = 12;
+                }
                 if (dataGridView1.Columns["TopicName"] != null)
+                {
                     dataGridView1.Columns["TopicName"].HeaderText = "Topic Name";
+                    dataGridView1.Columns["TopicName"].FillWeight = 30;
+                }
                 if (dataGridView1.Columns["Description"] != null)
+                {
                     dataGridView1.Columns["Description"].HeaderText = "Description";
+                    dataGridView1.Columns["Description"].FillWeight = 35;
+                }
                 if (dataGridView1.Columns["CreatedAt"] != null)
+                {
                     dataGridView1.Columns["CreatedAt"].HeaderText = "Created At";
+                    dataGridView1.Columns["CreatedAt"].FillWeight = 23;
+                }
 
                 dataGridView1.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             }

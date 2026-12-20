@@ -2,6 +2,8 @@
 using OEL_PMUD.DTO;
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -10,12 +12,20 @@ namespace OEL_PMUD
     public partial class FormExam : Form
     {
         private readonly ExamBLL _examBLL = new ExamBLL();
+        private readonly Dictionary<Control, Panel> _inputBoxes = new();
+        private readonly HashSet<Control> _focusedInputs = new();
+
         private int? _selectedExamId = null;
         private bool _isLoadingTopics = false;
 
         public FormExam()
         {
             InitializeComponent();
+
+            UiTheme.OptOutButtonTheme(btnBack);
+            UiTheme.Apply(this);
+
+            ConfigureRoundedContainers();
 
             dataGridView1.ReadOnly = true;
             dataGridView1.AllowUserToAddRows = false;
@@ -33,6 +43,149 @@ namespace OEL_PMUD
             btnBack.Click += btnBack_Click;
             dataGridView1.CellClick += dataGridView1_CellClick;
             cboTopicFilter.SelectedIndexChanged += cboTopicFilter_SelectedIndexChanged;
+        }
+
+        private void ConfigureRoundedContainers()
+        {
+            StyleRoundedInput(pnlExamTitleBox, txtExamTitle);
+            StyleRoundedInput(pnlDescriptionBox, txtDescription);
+            StyleRoundedInput(pnlDurationBox, numDuration);
+            StyleRoundedInput(pnlTopicFilterBox, cboTopicFilter);
+
+            StyleRoundedCard(pnlGridCard, 12);
+            StyleRoundedCard(pnlQuestionListCard, 14);
+
+            clbQuestions.BackColor = Color.White;
+            clbQuestions.ForeColor = UiTheme.TextDark;
+
+            StyleOutlineBackButton(btnBack);
+        }
+
+        private void StyleRoundedInput(Panel box, Control inner)
+        {
+            box.BackColor = Color.White;
+            _inputBoxes[inner] = box;
+
+            inner.BackColor = Color.White;
+            inner.ForeColor = UiTheme.TextDark;
+
+            if (inner is TextBox tb)
+            {
+                tb.BorderStyle = BorderStyle.None;
+                tb.TextChanged -= Inner_TextChanged;
+                tb.TextChanged += Inner_TextChanged;
+            }
+            else if (inner is NumericUpDown nud)
+            {
+                nud.BorderStyle = BorderStyle.None;
+            }
+            else if (inner is ComboBox cb)
+            {
+                cb.FlatStyle = FlatStyle.Flat;
+            }
+
+            box.Paint -= RoundedInput_Paint;
+            box.Paint += RoundedInput_Paint;
+
+            inner.Enter -= Inner_Enter;
+            inner.Enter += Inner_Enter;
+            inner.Leave -= Inner_Leave;
+            inner.Leave += Inner_Leave;
+        }
+
+        private void RoundedInput_Paint(object? sender, PaintEventArgs e)
+        {
+            if (sender is not Panel box) return;
+            bool focused = _inputBoxes.FirstOrDefault(x => x.Value == box).Key is Control c && _focusedInputs.Contains(c);
+
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            var rect = new Rectangle(0, 0, box.Width - 1, box.Height - 1);
+            using var path = CreateRoundedPath(rect, 12);
+            using var fill = new SolidBrush(Color.White);
+            using var pen = new Pen(
+                focused ? UiTheme.Primary : Color.FromArgb(226, 212, 212),
+                focused ? 1.5F : 1F);
+            e.Graphics.FillPath(fill, path);
+            e.Graphics.DrawPath(pen, path);
+        }
+
+        private void Inner_Enter(object? sender, EventArgs e)
+        {
+            if (sender is not Control c) return;
+            _focusedInputs.Add(c);
+            c.BackColor = Color.White;
+            if (_inputBoxes.TryGetValue(c, out var box)) box.Invalidate();
+        }
+
+        private void Inner_Leave(object? sender, EventArgs e)
+        {
+            if (sender is not Control c) return;
+            _focusedInputs.Remove(c);
+            c.BackColor = Color.White;
+            if (_inputBoxes.TryGetValue(c, out var box)) box.Invalidate();
+        }
+
+        private void Inner_TextChanged(object? sender, EventArgs e)
+        {
+            if (sender is TextBox tb && tb.BackColor != Color.White)
+                tb.BackColor = Color.White;
+        }
+
+        private static void StyleRoundedCard(Panel card, int radius)
+        {
+            card.BackColor = Color.White;
+            card.Paint -= RoundedCard_Paint;
+            card.Tag = radius;
+            card.Paint += RoundedCard_Paint;
+        }
+
+        private static void RoundedCard_Paint(object? sender, PaintEventArgs e)
+        {
+            if (sender is not Panel card) return;
+            int radius = card.Tag is int r ? r : 12;
+
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            var rect = new Rectangle(0, 0, card.Width - 1, card.Height - 1);
+            using var path = CreateRoundedPath(rect, radius);
+            using var fill = new SolidBrush(Color.White);
+            using var pen = new Pen(Color.FromArgb(236, 224, 224), 1F);
+            e.Graphics.FillPath(fill, path);
+            e.Graphics.DrawPath(pen, path);
+        }
+
+        private static void StyleOutlineBackButton(Button btn)
+        {
+            btn.FlatStyle = FlatStyle.Flat;
+            btn.FlatAppearance.BorderSize = 2;
+            btn.FlatAppearance.BorderColor = UiTheme.Primary;
+            btn.FlatAppearance.MouseOverBackColor = Color.FromArgb(254, 242, 242);
+            btn.FlatAppearance.MouseDownBackColor = Color.FromArgb(254, 226, 226);
+            btn.BackColor = Color.White;
+            btn.ForeColor = UiTheme.Primary;
+            btn.Cursor = Cursors.Hand;
+
+            btn.Resize -= OutlineButton_Resize;
+            btn.Resize += OutlineButton_Resize;
+            OutlineButton_Resize(btn, EventArgs.Empty);
+        }
+
+        private static void OutlineButton_Resize(object? sender, EventArgs e)
+        {
+            if (sender is not Button btn || btn.Width <= 0 || btn.Height <= 0) return;
+            using var path = CreateRoundedPath(new Rectangle(0, 0, btn.Width, btn.Height), 12);
+            btn.Region = new Region(path);
+        }
+
+        private static GraphicsPath CreateRoundedPath(Rectangle rect, int radius)
+        {
+            var path = new GraphicsPath();
+            int d = radius * 2;
+            path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+            path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+            path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+            path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
         }
 
         private void FormExam_Load(object? sender, EventArgs e)
@@ -84,9 +237,9 @@ namespace OEL_PMUD
                 if (dataGridView1.Columns.Count > 0)
                 {
                     dataGridView1.Columns["Id"].HeaderText = "ID";
-                    dataGridView1.Columns["Title"].HeaderText = "Exam Name";
-                    dataGridView1.Columns["Durationminutes"].HeaderText = "Time (mins)";
-                    dataGridView1.Columns["QuestionCount"].HeaderText = "Questions";
+                    dataGridView1.Columns["Title"].HeaderText = "Name Exam";
+                    dataGridView1.Columns["Durationminutes"].HeaderText = "Time (phút)";
+                    dataGridView1.Columns["QuestionCount"].HeaderText = "Số câu";
                 }
             }
             catch (Exception ex)
