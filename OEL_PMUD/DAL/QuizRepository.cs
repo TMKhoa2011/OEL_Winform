@@ -9,6 +9,40 @@ namespace OEL_PMUD.DAL
 {
     public class QuizRepository
     {
+        public List<QuizSelectionItemDTO> GetQuizSelectionItems()
+        {
+            using var db = new Appdbcontext();
+            var result = new List<QuizSelectionItemDTO>();
+
+            var exams = db.Exams
+                .AsNoTracking()
+                .OrderByDescending(e => e.Id)
+                .Select(e => new QuizSelectionItemDTO
+                {
+                    Kind = QuizSelectionKind.Exam,
+                    Id = e.Id,
+                    Title = e.Title,
+                    DurationMinutes = e.Durationminutes > 0 ? e.Durationminutes : 60
+                })
+                .ToList();
+
+            var topics = db.Topics
+                .AsNoTracking()
+                .OrderBy(t => t.Id)
+                .Select(t => new QuizSelectionItemDTO
+                {
+                    Kind = QuizSelectionKind.Topic,
+                    Id = t.Id,
+                    Title = t.Name,
+                    DurationMinutes = 60
+                })
+                .ToList();
+
+            result.AddRange(exams);
+            result.AddRange(topics);
+            return result;
+        }
+
         public List<ExamOptionDTO> GetExamOptions()
         {
             using var db = new Appdbcontext();

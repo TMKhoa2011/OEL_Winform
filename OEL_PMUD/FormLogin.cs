@@ -13,6 +13,13 @@ namespace OEL_PMUD
         public FormLogin()
         {
             InitializeComponent();
+            UiTheme.Apply(this);
+
+            picBanner.Image = UiTheme.LoadAssetOrNull("Assets/Login.png");
+            if (picBanner.Image == null)
+            {
+                pnlLeftBanner.BackColor = UiTheme.PrimaryDark;
+            }
 
             this.AcceptButton = btnLogin;
             this.Load += FormLogin_Load;

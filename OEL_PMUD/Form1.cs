@@ -12,7 +12,7 @@ namespace OEL_PMUD
         public Form1()
         {
             InitializeComponent();
-            
+            UiTheme.Apply(this);
 
             try
             {

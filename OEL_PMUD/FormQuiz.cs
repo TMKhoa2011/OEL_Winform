@@ -3,6 +3,7 @@ using OEL_PMUD.DTO;
 using OEL_PMUD.Models;
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -14,12 +15,10 @@ namespace OEL_PMUD
         private List<Question> _questions = new List<Question>();
         private int _currentIndex = 0;
         private Dictionary<int, string> _studentAnswers = new Dictionary<int, string>();
-        private System.Windows.Forms.Timer _quizTimer;
+        private System.Windows.Forms.Timer _quizTimer = null!;
         private int _totalExamSeconds = 3600;
         private int _timeLeftSeconds = 3600;
         private int? _activeExamId = null;
-
-        private ComboBox? _examComboBox;
 
         public FormQuiz()
         {
@@ -30,13 +29,10 @@ namespace OEL_PMUD
                 this.Text = $"Online Exam - Candidate: {Session.CurrentUser.Fullname}";
             }
 
-            lblTime.Location = new System.Drawing.Point(220, 23);
+            lblTime.Location = new Point(220, 23);
+            cbSelecttopicc.DropDownStyle = ComboBoxStyle.DropDownList;
 
-            _examComboBox = (this.Controls.Find("cbSelectexam", true).FirstOrDefault()
-                             ?? this.Controls.Find("cboExam", true).FirstOrDefault()) as ComboBox;
-
-            LoadExams();
-            LoadTopics();
+            LoadSelectionList();
             SetupTimer();
 
             btnStartquiz.Click += btnStartquiz_Click;
@@ -60,37 +56,19 @@ namespace OEL_PMUD
             btnSubmitexam.Enabled = false;
         }
 
-        private void LoadExams()
-        {
-            if (_examComboBox == null) return;
-
-            try
-            {
-                var exams = _quizBLL.GetExamOptions();
-                _examComboBox.DataSource = exams;
-                _examComboBox.DisplayMember = nameof(ExamOptionDTO.DisplayText);
-                _examComboBox.ValueMember = nameof(ExamOptionDTO.Id);
-                _examComboBox.SelectedIndex = exams.Count > 0 ? 0 : -1;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Error loading exams: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-        }
-
-        private void LoadTopics()
+        private void LoadSelectionList()
         {
             try
             {
-                var topics = _quizBLL.GetTopics();
-                cbSelecttopicc.DataSource = topics;
-                cbSelecttopicc.DisplayMember = nameof(TopicOptionDTO.Name);
-                cbSelecttopicc.ValueMember = nameof(TopicOptionDTO.TopicId);
-                cbSelecttopicc.SelectedIndex = -1;
+                var items = _quizBLL.GetQuizSelectionItems();
+                cbSelecttopicc.DataSource = null;
+                cbSelecttopicc.DataSource = items;
+                cbSelecttopicc.DisplayMember = nameof(QuizSelectionItemDTO.DisplayText);
+                cbSelecttopicc.SelectedIndex = items.Count > 0 ? 0 : -1;
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error loading topics: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Error loading exams and topics: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -100,28 +78,27 @@ namespace OEL_PMUD
             _quizTimer.Tick += QuizTimer_Tick;
         }
 
-        private void btnStartquiz_Click(object sender, EventArgs e)
+        private void btnStartquiz_Click(object? sender, EventArgs e)
         {
             try
             {
-                if (_examComboBox != null && _examComboBox.SelectedItem is ExamOptionDTO selectedExam)
+                if (cbSelecttopicc.SelectedItem is not QuizSelectionItemDTO selectedItem)
                 {
-                    _activeExamId = selectedExam.Id;
-                    _totalExamSeconds = selectedExam.Durationminutes * 60;
-                    _questions = _quizBLL.LoadQuestionsForExam(selectedExam.Id);
+                    MessageBox.Show("Please select an exam or a topic to start the quiz!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                if (selectedItem.Kind == QuizSelectionKind.Exam)
+                {
+                    _activeExamId = selectedItem.Id;
+                    _totalExamSeconds = selectedItem.DurationMinutes * 60;
+                    _questions = _quizBLL.LoadQuestionsForExam(selectedItem.Id);
                 }
                 else
                 {
-                    if (cbSelecttopicc.SelectedValue == null)
-                    {
-                        MessageBox.Show("Please select a topic to start the quiz!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        return;
-                    }
-
-                    int selectedTopicId = Convert.ToInt32(cbSelecttopicc.SelectedValue);
                     _activeExamId = null;
                     _totalExamSeconds = 3600;
-                    _questions = _quizBLL.LoadQuestionsForTopic(selectedTopicId);
+                    _questions = _quizBLL.LoadQuestionsForTopic(selectedItem.Id);
                 }
 
                 if (_questions.Count == 0)
@@ -136,7 +113,6 @@ namespace OEL_PMUD
                 UpdateTimerLabel();
                 _quizTimer.Start();
 
-                if (_examComboBox != null) _examComboBox.Enabled = false;
                 cbSelecttopicc.Enabled = false;
                 btnStartquiz.Enabled = false;
                 btnNext.Enabled = true;
@@ -170,9 +146,9 @@ namespace OEL_PMUD
                     var rb = new RadioButton
                     {
                         Text = opt.Optiontext,
-                        Location = new System.Drawing.Point(20, yOffset),
+                        Location = new Point(20, yOffset),
                         AutoSize = true,
-                        Font = new System.Drawing.Font("Segoe UI", 10F)
+                        Font = new Font("Segoe UI", 10F)
                     };
 
                     if (_studentAnswers.ContainsKey(q.Id) && _studentAnswers[q.Id] == opt.Optiontext)
@@ -197,15 +173,15 @@ namespace OEL_PMUD
                 var lblHint = new Label
                 {
                     Text = "Type your answer below:",
-                    Location = new System.Drawing.Point(20, 15),
+                    Location = new Point(20, 15),
                     AutoSize = true,
-                    Font = new System.Drawing.Font("Segoe UI", 10F)
+                    Font = new Font("Segoe UI", 10F)
                 };
                 var txtAnswer = new TextBox
                 {
-                    Location = new System.Drawing.Point(20, 45),
+                    Location = new Point(20, 45),
                     Width = 450,
-                    Font = new System.Drawing.Font("Segoe UI", 10F)
+                    Font = new Font("Segoe UI", 10F)
                 };
 
                 if (_studentAnswers.ContainsKey(q.Id))
@@ -226,7 +202,7 @@ namespace OEL_PMUD
             btnNext.Enabled = (_currentIndex < _questions.Count - 1);
         }
 
-        private void btnPrevious_Click(object sender, EventArgs e)
+        private void btnPrevious_Click(object? sender, EventArgs e)
         {
             if (_currentIndex > 0)
             {
@@ -235,7 +211,7 @@ namespace OEL_PMUD
             }
         }
 
-        private void btnNext_Click(object sender, EventArgs e)
+        private void btnNext_Click(object? sender, EventArgs e)
         {
             if (_currentIndex < _questions.Count - 1)
             {
@@ -251,7 +227,7 @@ namespace OEL_PMUD
             lblTime.Text = $"Time Left: {minutes:D2}:{seconds:D2}";
         }
 
-        private void QuizTimer_Tick(object sender, EventArgs e)
+        private void QuizTimer_Tick(object? sender, EventArgs e)
         {
             if (_timeLeftSeconds > 0)
             {
@@ -266,7 +242,7 @@ namespace OEL_PMUD
             }
         }
 
-        private void btnSubmitexam_Click(object sender, EventArgs e)
+        private void btnSubmitexam_Click(object? sender, EventArgs e)
         {
             var confirm = MessageBox.Show("Are you sure you want to submit your exam?", "Confirm Submit", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (confirm == DialogResult.Yes)
@@ -307,17 +283,17 @@ namespace OEL_PMUD
             }
         }
 
-        private void FormQuiz_FormClosing(object sender, FormClosingEventArgs e)
+        private void FormQuiz_FormClosing(object? sender, FormClosingEventArgs e)
         {
             _quizTimer?.Stop();
         }
 
-        private void btnViewResults_Click(object sender, EventArgs e)
+        private void btnViewResults_Click(object? sender, EventArgs e)
         {
             OpenResultForm();
         }
 
-        private void btnMyresults_Click(object sender, EventArgs e)
+        private void btnMyresults_Click(object? sender, EventArgs e)
         {
             OpenResultForm();
         }

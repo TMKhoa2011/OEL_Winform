@@ -3,6 +3,23 @@ using System.Collections.Generic;
 
 namespace OEL_PMUD.DTO
 {
+    public enum QuizSelectionKind
+    {
+        Exam,
+        Topic
+    }
+
+    public class QuizSelectionItemDTO
+    {
+        public QuizSelectionKind Kind { get; set; }
+        public int Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public int DurationMinutes { get; set; } = 60;
+        public string DisplayText => Kind == QuizSelectionKind.Exam
+            ? $"[Exam] {Title} ({DurationMinutes} mins)"
+            : $"[Topic] {Title}";
+    }
+
     public class ExamOptionDTO
     {
         public int Id { get; set; }

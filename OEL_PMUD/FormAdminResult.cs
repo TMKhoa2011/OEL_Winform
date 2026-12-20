@@ -3,6 +3,8 @@ using OEL_PMUD.DAL;
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -17,22 +19,80 @@ namespace OEL_PMUD
         private List<ResultDto> _allResults = new();
         private List<ResultDto> _filteredResults = new();
         private List<StudentStatDto> _studentStats = new();
+        private List<ResultDto> _selectedStudentHistory = new();
         private bool _isLoading = false;
 
         public FormAdminResult()
         {
             InitializeComponent();
+            UiTheme.Apply(this);
+
+            ConfigureThemeWidgets();
 
             this.Load += FormAdminResult_Load;
-            btnApplyfilter.Click += (s, e) => ApplyFilter();
-            txtSearchstudent.TextChanged += (s, e) => FilterStudentGrid();
+            btnApplyfilter.Click -= btnApplyfilter_Click;
+            btnApplyfilter.Click += btnApplyfilter_Click;
+            txtSearchstudent.TextChanged -= txtSearchstudent_TextChanged;
+            txtSearchstudent.TextChanged += txtSearchstudent_TextChanged;
+            dgvStudents.SelectionChanged -= dgvStudents_SelectionChanged;
             dgvStudents.SelectionChanged += dgvStudents_SelectionChanged;
         }
 
-        private void FormAdminResult_Load(object? sender, EventArgs e)
+        private void ConfigureThemeWidgets()
         {
-            LoadData();
+            pnlTopCard.BackColor = Color.White;
+            pnlTopCard.Paint += (s, e) => DrawRoundedCard(e.Graphics, pnlTopCard.ClientRectangle, 14, Color.White, Color.FromArgb(241, 225, 225));
+
+            StyleKpiCard(cardKpiStudents);
+            StyleKpiCard(cardKpiAttempts);
+            StyleKpiCard(cardKpiAvg);
+            StyleKpiCard(cardKpiPass);
+
+            btnBack.BackColor = Color.White;
+            btnBack.ForeColor = UiTheme.Primary;
+            btnBack.FlatAppearance.BorderColor = UiTheme.Primary;
+            btnBack.FlatAppearance.BorderSize = 1;
+
+            pnlTrendChart.BackColor = Color.White;
+            pnlTrendChart.Paint += TrendChart_Paint;
+
+            pnlStudentHistoryCard.BackColor = Color.White;
+            pnlStudentHistoryCard.Paint += (s, e) => DrawRoundedCard(e.Graphics, pnlStudentHistoryCard.ClientRectangle, 12, Color.White, Color.FromArgb(241, 225, 225));
         }
+
+        private static void StyleKpiCard(Panel panel)
+        {
+            panel.BackColor = Color.FromArgb(254, 242, 242);
+            panel.Paint += (s, e) => DrawRoundedCard(e.Graphics, panel.ClientRectangle, 12, Color.FromArgb(254, 242, 242), Color.FromArgb(254, 226, 226));
+        }
+
+        private static void DrawRoundedCard(Graphics g, Rectangle bounds, int radius, Color fill, Color border)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var rect = new Rectangle(0, 0, Math.Max(1, bounds.Width - 1), Math.Max(1, bounds.Height - 1));
+            using var path = GetRoundedRectPath(rect, radius);
+            using var brush = new SolidBrush(fill);
+            using var pen = new Pen(border, 1);
+            g.FillPath(brush, path);
+            g.DrawPath(pen, path);
+        }
+
+        private static GraphicsPath GetRoundedRectPath(Rectangle rect, int radius)
+        {
+            var path = new GraphicsPath();
+            int d = radius * 2;
+            path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+            path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+            path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+            path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+        private void btnApplyfilter_Click(object? sender, EventArgs e) => ApplyFilter();
+        private void txtSearchstudent_TextChanged(object? sender, EventArgs e) => FilterStudentGrid();
+
+        private void FormAdminResult_Load(object? sender, EventArgs e) => LoadData();
 
         private void LoadData()
         {
@@ -234,13 +294,17 @@ namespace OEL_PMUD
             lblStudentavg.Text = $"Avg: {stu.AvgScore:0.00}";
             lblStudentbest.Text = $"Best: {stu.BestScore:0.00}  (Lowest: {stu.WorstScore:0.00})";
 
-            var history = _filteredResults
+            var orderedAsc = _filteredResults
                 .Where(r => r.StudentId == stu.StudentId)
-                .OrderByDescending(r => r.SubmittedAt)
+                .OrderBy(r => r.SubmittedAt)
                 .ToList();
 
+            _selectedStudentHistory = orderedAsc;
+            pnlTrendChart.Invalidate();
+
+            var historyDesc = orderedAsc.OrderByDescending(r => r.SubmittedAt).ToList();
             dgvStudenthistory.DataSource = null;
-            dgvStudenthistory.DataSource = history;
+            dgvStudenthistory.DataSource = historyDesc;
             StyleGrid(dgvStudenthistory);
             FormatResultGrid(dgvStudenthistory, showStudent: false);
         }
@@ -251,7 +315,72 @@ namespace OEL_PMUD
             lblStudentattempts.Text = "Attempts: 0";
             lblStudentavg.Text = "Avg: 0.00";
             lblStudentbest.Text = "Best: 0.00";
+            _selectedStudentHistory = new List<ResultDto>();
             dgvStudenthistory.DataSource = null;
+            pnlTrendChart.Invalidate();
+        }
+
+        private void TrendChart_Paint(object? sender, PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            DrawRoundedCard(g, pnlTrendChart.ClientRectangle, 12, Color.White, Color.FromArgb(241, 225, 225));
+
+            using var titleFont = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            using var titleBrush = new SolidBrush(UiTheme.Primary);
+            g.DrawString("Tiến trình điểm theo lượt thi", titleFont, titleBrush, 18, 14);
+
+            int left = 56, right = pnlTrendChart.Width - 24, top = 48, bottom = pnlTrendChart.Height - 36;
+            int plotW = Math.Max(10, right - left);
+            int plotH = Math.Max(10, bottom - top);
+
+            double maxScale = _selectedStudentHistory.Count > 0 && _selectedStudentHistory.Max(x => x.Score) > 10
+                ? 100.0
+                : 10.0;
+
+            using var gridPen = new Pen(Color.FromArgb(241, 245, 249), 1);
+            using var axisFont = new Font("Segoe UI", 8.5F);
+            using var axisBrush = new SolidBrush(UiTheme.TextMuted);
+
+            for (int i = 0; i <= 4; i++)
+            {
+                float y = bottom - (plotH * i / 4f);
+                g.DrawLine(gridPen, left, y, right, y);
+                double val = maxScale * i / 4.0;
+                g.DrawString(val.ToString("0"), axisFont, axisBrush, 12, y - 8);
+            }
+
+            if (_selectedStudentHistory.Count == 0)
+            {
+                g.DrawString("Chưa có lượt thi", axisFont, axisBrush, left + plotW / 2f - 40, top + plotH / 2f - 10);
+                return;
+            }
+
+            var points = new PointF[_selectedStudentHistory.Count];
+            for (int i = 0; i < _selectedStudentHistory.Count; i++)
+            {
+                float x = _selectedStudentHistory.Count == 1
+                    ? left + plotW / 2f
+                    : left + (plotW * i / (float)(_selectedStudentHistory.Count - 1));
+                double clamped = Math.Max(0, Math.Min(maxScale, _selectedStudentHistory[i].Score));
+                float y = bottom - (float)(clamped / maxScale * plotH);
+                points[i] = new PointF(x, y);
+
+                string label = $"Lượt {i + 1}";
+                g.DrawString(label, axisFont, axisBrush, x - 18, bottom + 8);
+            }
+
+            if (points.Length >= 2)
+            {
+                using var linePen = new Pen(UiTheme.Primary, 2.5F);
+                g.DrawLines(linePen, points);
+            }
+
+            using var dotBrush = new SolidBrush(UiTheme.PrimaryDark);
+            foreach (var p in points)
+            {
+                g.FillEllipse(dotBrush, p.X - 4.5F, p.Y - 4.5F, 9F, 9F);
+            }
         }
 
         private static void StyleGrid(DataGridView grid)

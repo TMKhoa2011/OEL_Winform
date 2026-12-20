@@ -11,6 +11,11 @@ namespace OEL_PMUD.BLL
     {
         private readonly QuizRepository _quizRepository = new QuizRepository();
 
+        public List<QuizSelectionItemDTO> GetQuizSelectionItems()
+        {
+            return _quizRepository.GetQuizSelectionItems();
+        }
+
         public List<ExamOptionDTO> GetExamOptions()
         {
             return _quizRepository.GetExamOptions();
@@ -26,9 +31,32 @@ namespace OEL_PMUD.BLL
             return _quizRepository.GetQuestionsByExamId(examId);
         }
 
-        public List<Question> LoadQuestionsForTopic(int topicId)
+        public List<Question> LoadQuestionsForTopic(int topicId, int? limit = null)
         {
-            return _quizRepository.GetQuestionsByTopicId(topicId);
+            var questions = _quizRepository.GetQuestionsByTopicId(topicId);
+            if (questions.Count == 0)
+            {
+                return questions;
+            }
+
+            ShuffleInPlace(questions);
+
+            if (limit.HasValue && limit.Value > 0 && limit.Value < questions.Count)
+            {
+                questions = questions.Take(limit.Value).ToList();
+            }
+
+            foreach (var q in questions)
+            {
+                if (q.Options != null && q.Options.Count > 1)
+                {
+                    var shuffledOptions = q.Options.ToList();
+                    ShuffleInPlace(shuffledOptions);
+                    q.Options = shuffledOptions;
+                }
+            }
+
+            return questions;
         }
 
         public QuizResultSummaryDTO GradeAndSaveResult(QuizSubmissionDTO submission)
@@ -77,6 +105,15 @@ namespace OEL_PMUD.BLL
                 TimeSpentSeconds = timeSpent,
                 ExamId = targetExamId
             };
+        }
+
+        private static void ShuffleInPlace<T>(IList<T> list)
+        {
+            for (int i = list.Count - 1; i > 0; i--)
+            {
+                int j = Random.Shared.Next(i + 1);
+                (list[i], list[j]) = (list[j], list[i]);
+            }
         }
     }
 }
