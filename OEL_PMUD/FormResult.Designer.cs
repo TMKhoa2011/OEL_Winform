@@ -28,61 +28,95 @@
         /// </summary>
         private void InitializeComponent()
         {
+            pnlBanner = new Panel();
             lblExamhistory = new Label();
+            pnlGridCard = new Panel();
             dgvResults = new DataGridView();
             btnClose = new Button();
+            pnlBanner.SuspendLayout();
+            pnlGridCard.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvResults).BeginInit();
             SuspendLayout();
-            // 
+            //
+            // pnlBanner
+            //
+            pnlBanner.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pnlBanner.Controls.Add(lblExamhistory);
+            pnlBanner.Location = new Point(28, 24);
+            pnlBanner.Name = "pnlBanner";
+            pnlBanner.Size = new Size(944, 86);
+            pnlBanner.TabIndex = 0;
+            //
             // lblExamhistory
-            // 
-            lblExamhistory.AutoSize = true;
-            lblExamhistory.Font = new Font("Segoe UI", 10F);
-            lblExamhistory.Location = new Point(275, 24);
+            //
+            lblExamhistory.BackColor = System.Drawing.Color.Transparent;
+            lblExamhistory.Dock = DockStyle.Fill;
+            lblExamhistory.Font = new Font("Segoe UI", 18F, FontStyle.Bold);
+            lblExamhistory.ForeColor = System.Drawing.Color.White;
             lblExamhistory.Name = "lblExamhistory";
-            lblExamhistory.Size = new Size(196, 23);
-            lblExamhistory.TabIndex = 0;
             lblExamhistory.Text = "EXAM RESULTS HISTORY";
-            // 
+            lblExamhistory.TextAlign = ContentAlignment.MiddleCenter;
+            //
+            // pnlGridCard
+            //
+            pnlGridCard.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            pnlGridCard.Controls.Add(dgvResults);
+            pnlGridCard.Location = new Point(28, 134);
+            pnlGridCard.Name = "pnlGridCard";
+            pnlGridCard.Padding = new Padding(2);
+            pnlGridCard.Size = new Size(944, 412);
+            pnlGridCard.TabIndex = 1;
+            //
             // dgvResults
-            // 
+            //
+            dgvResults.AllowUserToAddRows = false;
+            dgvResults.AllowUserToDeleteRows = false;
             dgvResults.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvResults.BorderStyle = BorderStyle.None;
             dgvResults.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvResults.Location = new Point(2, 72);
+            dgvResults.Dock = DockStyle.Fill;
+            dgvResults.MultiSelect = false;
             dgvResults.Name = "dgvResults";
             dgvResults.ReadOnly = true;
+            dgvResults.RowHeadersVisible = false;
             dgvResults.RowHeadersWidth = 51;
-            dgvResults.Size = new Size(797, 318);
-            dgvResults.TabIndex = 1;
-            // 
+            dgvResults.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgvResults.TabIndex = 0;
+            //
             // btnClose
-            // 
-            btnClose.Font = new Font("Segoe UI", 10F);
-            btnClose.Location = new Point(673, 396);
+            //
+            btnClose.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnClose.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
+            btnClose.Location = new Point(856, 570);
             btnClose.Name = "btnClose";
-            btnClose.Size = new Size(115, 42);
+            btnClose.Size = new Size(116, 54);
             btnClose.TabIndex = 2;
             btnClose.Text = "Close";
-            btnClose.UseVisualStyleBackColor = true;
-            // 
+            btnClose.UseVisualStyleBackColor = false;
+            //
             // FormResult
-            // 
+            //
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 450);
+            ClientSize = new Size(1000, 648);
             Controls.Add(btnClose);
-            Controls.Add(dgvResults);
-            Controls.Add(lblExamhistory);
+            Controls.Add(pnlGridCard);
+            Controls.Add(pnlBanner);
+            MinimumSize = new Size(760, 480);
             Name = "FormResult";
-            Text = "FormResult";
+            StartPosition = FormStartPosition.CenterScreen;
+            Text = "K A Taec - FormResult";
+            pnlBanner.ResumeLayout(false);
+            pnlGridCard.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)dgvResults).EndInit();
             ResumeLayout(false);
-            PerformLayout();
         }
 
         #endregion
 
+        private Panel pnlBanner;
         private Label lblExamhistory;
+        private Panel pnlGridCard;
         private DataGridView dgvResults;
         private Button btnClose;
     }
