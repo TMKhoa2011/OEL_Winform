@@ -1,0 +1,6 @@
+@OEL_PMUD.Api_HostAddress = http://localhost:5023
+
+GET {{OEL_PMUD.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

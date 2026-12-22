@@ -1,9 +1,14 @@
 ﻿using OEL_PMUD.BLL;
 using OEL_PMUD.DTO;
+using OEL_PMUD.Services;
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace OEL_PMUD
@@ -11,6 +16,8 @@ namespace OEL_PMUD
     public partial class FormResult : Form
     {
         private readonly ResultBLL _resultBLL = new ResultBLL();
+        private readonly ResultApiClient _apiClient = new ResultApiClient();
+        private bool _hasPingedApi;
 
         public FormResult()
         {
@@ -24,7 +31,9 @@ namespace OEL_PMUD
 
             btnClose.Click -= btnClose_Click;
             btnClose.Click += btnClose_Click;
-            LoadStudentResults();
+
+            this.Shown -= FormResult_Shown;
+            this.Shown += FormResult_Shown;
         }
 
         private void ConfigureTheme()
@@ -104,7 +113,12 @@ namespace OEL_PMUD
             dgvResults.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(253, 245, 245);
         }
 
-        private void LoadStudentResults()
+        private async void FormResult_Shown(object? sender, EventArgs e)
+        {
+            await LoadStudentResultsAsync();
+        }
+
+        private async Task LoadStudentResultsAsync()
         {
             if (Session.CurrentUser == null)
             {
@@ -118,15 +132,152 @@ namespace OEL_PMUD
 
             this.Text = $"K A Taec - Exam Results ({Session.CurrentUser.Fullname})";
 
+            await PingApiOnceAsync(string.IsNullOrWhiteSpace(currentFullName) ? "Khoa" : currentFullName);
+
+            try
+            {
+                string json = await _apiClient.GetStudentResultsJsonAsync(currentFullName);
+                var apiRows = ParseApiRows(json);
+                if (apiRows.Count > 0)
+                {
+                    BindResults(apiRows);
+                    return;
+                }
+            }
+            catch (HttpRequestException)
+            {
+                // API chưa bật -> fallback sang BLL nội bộ
+            }
+            catch (JsonException)
+            {
+                // JSON không khớp cấu trúc kết quả -> fallback sang BLL nội bộ
+            }
+
+            LoadLocalResults(currentUserId, currentEmail, currentFullName);
+        }
+
+        private async Task PingApiOnceAsync(string name)
+        {
+            if (_hasPingedApi) return;
+            _hasPingedApi = true;
+
+            try
+            {
+                string msg = await _apiClient.PingAsync(name);
+                MessageBox.Show(msg, "SOA Connected", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch
+            {
+                // Bỏ qua nếu API đang tắt để vẫn mở form mượt
+            }
+        }
+
+        private List<ResultRow> ParseApiRows(string json)
+        {
+            var list = new List<ResultRow>();
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return list;
+
+            int index = 0;
+            foreach (var item in doc.RootElement.EnumerateArray())
+            {
+                if (!TryGetPropertyCaseInsensitive(item, "examid", out var examProp) &&
+                    !TryGetPropertyCaseInsensitive(item, "score", out _))
+                {
+                    continue;
+                }
+
+                index++;
+                int? timeSec = null;
+                if (TryGetPropertyCaseInsensitive(item, "timespentseconds", out var timeProp))
+                {
+                    if (timeProp.ValueKind == JsonValueKind.Number && timeProp.TryGetInt32(out int parsedSec))
+                        timeSec = parsedSec;
+                    else if (timeProp.ValueKind == JsonValueKind.String && int.TryParse(timeProp.GetString(), out int strSec))
+                        timeSec = strSec;
+                }
+
+                DateTime submittedAt = default;
+                if (TryGetPropertyCaseInsensitive(item, "submittedat", out var subProp) &&
+                    subProp.ValueKind == JsonValueKind.String)
+                {
+                    DateTime.TryParse(subProp.GetString(), out submittedAt);
+                }
+
+                double score = ParseDoubleElement(item, "score");
+                int correctAnswers = ParseIntElement(item, "totalcorrect");
+
+                list.Add(new ResultRow
+                {
+                    No = index,
+                    ExamId = examProp.ValueKind == JsonValueKind.Undefined ? string.Empty : examProp.ToString(),
+                    Score = score,
+                    CorrectAnswers = correctAnswers,
+                    TimeSpent = FormatDuration(timeSec),
+                    SubmittedAt = submittedAt == default ? "" : submittedAt.ToString("dd/MM/yyyy HH:mm")
+                });
+            }
+
+            return list;
+        }
+
+        private static double ParseDoubleElement(JsonElement element, string propertyName)
+        {
+            if (!TryGetPropertyCaseInsensitive(element, propertyName, out var prop))
+                return 0;
+
+            if (prop.ValueKind == JsonValueKind.Number && prop.TryGetDouble(out double d))
+                return d;
+            if (prop.ValueKind == JsonValueKind.String && double.TryParse(prop.GetString(), out double sd))
+                return sd;
+
+            return 0;
+        }
+
+        private static int ParseIntElement(JsonElement element, string propertyName)
+        {
+            if (!TryGetPropertyCaseInsensitive(element, propertyName, out var prop))
+                return 0;
+
+            if (prop.ValueKind == JsonValueKind.Number)
+            {
+                if (prop.TryGetInt32(out int i)) return i;
+                if (prop.TryGetDouble(out double d)) return (int)Math.Round(d);
+            }
+            else if (prop.ValueKind == JsonValueKind.String)
+            {
+                if (int.TryParse(prop.GetString(), out int i)) return i;
+                if (double.TryParse(prop.GetString(), out double d)) return (int)Math.Round(d);
+            }
+
+            return 0;
+        }
+
+        private static bool TryGetPropertyCaseInsensitive(JsonElement element, string name, out JsonElement value)
+        {
+            foreach (var prop in element.EnumerateObject())
+            {
+                if (string.Equals(prop.Name, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    value = prop.Value;
+                    return true;
+                }
+            }
+            value = default;
+            return false;
+        }
+
+        private void LoadLocalResults(string currentUserId, string currentEmail, string currentFullName)
+        {
             try
             {
                 var rawResults = _resultBLL.GetStudentResults(currentUserId, currentEmail, currentFullName);
 
                 var results = rawResults
-                    .Select((r, index) => new
+                    .Select((r, index) => new ResultRow
                     {
                         No = index + 1,
-                        ExamId = r.Examid,
+                        ExamId = r.Examid.ToString(),
                         Score = r.Score,
                         CorrectAnswers = r.Totalcorrect,
                         TimeSpent = FormatDuration(r.Timespentseconds),
@@ -134,43 +285,48 @@ namespace OEL_PMUD
                     })
                     .ToList();
 
-                dgvResults.DataSource = results;
-
-                if (dgvResults.Columns["No"] != null)
-                {
-                    dgvResults.Columns["No"].HeaderText = "#";
-                    dgvResults.Columns["No"].FillWeight = 10;
-                }
-                if (dgvResults.Columns["ExamId"] != null)
-                {
-                    dgvResults.Columns["ExamId"].HeaderText = "Exam";
-                    dgvResults.Columns["ExamId"].FillWeight = 30;
-                }
-                if (dgvResults.Columns["Score"] != null)
-                {
-                    dgvResults.Columns["Score"].HeaderText = "Score";
-                    dgvResults.Columns["Score"].FillWeight = 15;
-                    dgvResults.Columns["Score"].DefaultCellStyle.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-                }
-                if (dgvResults.Columns["CorrectAnswers"] != null)
-                {
-                    dgvResults.Columns["CorrectAnswers"].HeaderText = "Correct";
-                    dgvResults.Columns["CorrectAnswers"].FillWeight = 15;
-                }
-                if (dgvResults.Columns["TimeSpent"] != null)
-                {
-                    dgvResults.Columns["TimeSpent"].HeaderText = "Time Spent";
-                    dgvResults.Columns["TimeSpent"].FillWeight = 15;
-                }
-                if (dgvResults.Columns["SubmittedAt"] != null)
-                {
-                    dgvResults.Columns["SubmittedAt"].HeaderText = "Submitted At";
-                    dgvResults.Columns["SubmittedAt"].FillWeight = 22;
-                }
+                BindResults(results);
             }
             catch (Exception ex)
             {
                 MessageBox.Show("Error loading results: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void BindResults(List<ResultRow> results)
+        {
+            dgvResults.DataSource = results;
+
+            if (dgvResults.Columns["No"] is { } colNo)
+            {
+                colNo.HeaderText = "#";
+                colNo.FillWeight = 10;
+            }
+            if (dgvResults.Columns["ExamId"] is { } colExam)
+            {
+                colExam.HeaderText = "Exam";
+                colExam.FillWeight = 30;
+            }
+            if (dgvResults.Columns["Score"] is { } colScore)
+            {
+                colScore.HeaderText = "Score";
+                colScore.FillWeight = 15;
+                colScore.DefaultCellStyle.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            }
+            if (dgvResults.Columns["CorrectAnswers"] is { } colCorrect)
+            {
+                colCorrect.HeaderText = "Correct";
+                colCorrect.FillWeight = 15;
+            }
+            if (dgvResults.Columns["TimeSpent"] is { } colTime)
+            {
+                colTime.HeaderText = "Time Spent";
+                colTime.FillWeight = 15;
+            }
+            if (dgvResults.Columns["SubmittedAt"] is { } colSubmitted)
+            {
+                colSubmitted.HeaderText = "Submitted At";
+                colSubmitted.FillWeight = 22;
             }
         }
 
@@ -197,6 +353,16 @@ namespace OEL_PMUD
         private void btnClose_Click(object? sender, EventArgs e)
         {
             this.Close();
+        }
+
+        private sealed class ResultRow
+        {
+            public int No { get; set; }
+            public string ExamId { get; set; } = string.Empty;
+            public double Score { get; set; }
+            public int CorrectAnswers { get; set; }
+            public string TimeSpent { get; set; } = string.Empty;
+            public string SubmittedAt { get; set; } = string.Empty;
         }
     }
 }
