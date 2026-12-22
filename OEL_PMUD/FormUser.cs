@@ -87,9 +87,60 @@ namespace OEL_PMUD
             btnBack.Cursor = Cursors.Hand;
             StyleButtonRegion(btnBack, 10);
 
+            pnlFormCard.Resize -= PnlFormCard_Resize;
+            pnlFormCard.Resize += PnlFormCard_Resize;
+            SyncFormCardColumns();
+
             pnlActionBar.Resize -= PnlActionBar_Resize;
             pnlActionBar.Resize += PnlActionBar_Resize;
             SyncActionBarLayout();
+        }
+
+        private void PnlFormCard_Resize(object? sender, EventArgs e) => SyncFormCardColumns();
+
+        private void SyncFormCardColumns()
+        {
+            const int marginX = 24;
+            const int gap = 24;
+            int usable = Math.Max(600, pnlFormCard.ClientSize.Width - marginX * 2 - gap * 2);
+            int colW = usable / 3;
+
+            int x1 = marginX;
+            int x2 = x1 + colW + gap;
+            int x3 = x2 + colW + gap;
+            int lastW = Math.Max(180, pnlFormCard.ClientSize.Width - marginX - x3);
+
+            lblID.Location = new Point(x1, 56);
+            pnlIdBox.SetBounds(x1, 80, colW, 44);
+            txtID.SetBounds(14, 11, Math.Max(80, colW - 28), 24);
+
+            lblFullname.Location = new Point(x2, 56);
+            pnlFullnameBox.SetBounds(x2, 80, colW, 44);
+            txtFullname.SetBounds(14, 11, Math.Max(80, colW - 28), 24);
+
+            lblEmail.Location = new Point(x3, 56);
+            pnlEmailBox.SetBounds(x3, 80, lastW, 44);
+            txtEmail.SetBounds(14, 11, Math.Max(80, lastW - 28), 24);
+
+            lblRole.Location = new Point(x1, 144);
+            pnlRoleBox.SetBounds(x1, 168, colW, 44);
+            cboRole.SetBounds(12, 8, Math.Max(80, colW - 24), 28);
+
+            lblPassword.Location = new Point(x2, 144);
+            pnlPasswordBox.SetBounds(x2, 168, colW, 44);
+            btnTogglePassword.SetBounds(Math.Max(120, colW - 62), 6, 52, 32);
+            txtPassword.SetBounds(14, 11, Math.Max(80, colW - 84), 24);
+
+            lblPhone.Location = new Point(x3, 144);
+            pnlPhoneBox.SetBounds(x3, 168, lastW, 44);
+            txtPhone.SetBounds(14, 11, Math.Max(80, lastW - 28), 24);
+
+            pnlIdBox.Invalidate();
+            pnlFullnameBox.Invalidate();
+            pnlEmailBox.Invalidate();
+            pnlRoleBox.Invalidate();
+            pnlPasswordBox.Invalidate();
+            pnlPhoneBox.Invalidate();
         }
 
         private void PnlActionBar_Resize(object? sender, EventArgs e) => SyncActionBarLayout();
@@ -99,6 +150,7 @@ namespace OEL_PMUD
             btnBack.Location = new Point(Math.Max(490, pnlActionBar.ClientSize.Width - btnBack.Width), 2);
             pnlSearchBox.Width = Math.Clamp(pnlActionBar.ClientSize.Width - 774, 180, 320);
             pnlSearchBox.Location = new Point(btnBack.Left - 12 - pnlSearchBox.Width, 2);
+            txtSearch.SetBounds(16, 13, Math.Max(80, pnlSearchBox.Width - 32), 24);
             pnlSearchBox.Invalidate();
         }
 
