@@ -17,7 +17,9 @@ namespace OEL_PMUD
     {
         private readonly ResultBLL _resultBLL = new ResultBLL();
         private readonly ResultApiClient _apiClient = new ResultApiClient();
+        private readonly ExamGrpcClient _grpcClient = new ExamGrpcClient("https://localhost:7027");
         private bool _hasPingedApi;
+        private bool _hasPingedGrpc;
 
         public FormResult()
         {
@@ -129,10 +131,13 @@ namespace OEL_PMUD
             string currentUserId = (Session.CurrentUser.Id ?? string.Empty).Trim();
             string currentEmail = (Session.CurrentUser.Email ?? string.Empty).Trim();
             string currentFullName = (Session.CurrentUser.Fullname ?? string.Empty).Trim();
+            string queryKeyword = string.IsNullOrWhiteSpace(currentFullName) ? "Khoa" : currentFullName;
 
-            this.Text = $"K A Taec - Exam Results ({Session.CurrentUser.Fullname})";
+            if (!IsDisposed)
+                this.Text = $"K A Taec - Exam Results ({Session.CurrentUser.Fullname})";
 
-            await PingApiOnceAsync(string.IsNullOrWhiteSpace(currentFullName) ? "Khoa" : currentFullName);
+            await PingApiOnceAsync(queryKeyword);
+            await PingGrpcOnceAsync(queryKeyword);
 
             try
             {
@@ -140,6 +145,8 @@ namespace OEL_PMUD
                 var apiRows = ParseApiRows(json);
                 if (apiRows.Count > 0)
                 {
+                    if (!IsDisposed)
+                        this.Text = $"K A Taec - Exam Results [SOA API] ({Session.CurrentUser.Fullname})";
                     BindResults(apiRows);
                     return;
                 }
@@ -153,6 +160,8 @@ namespace OEL_PMUD
                 // JSON không khớp cấu trúc kết quả -> fallback sang BLL nội bộ
             }
 
+            if (!IsDisposed)
+                this.Text = $"K A Taec - Exam Results [Local Fallback] ({Session.CurrentUser.Fullname})";
             LoadLocalResults(currentUserId, currentEmail, currentFullName);
         }
 
@@ -169,6 +178,26 @@ namespace OEL_PMUD
             catch
             {
                 // Bỏ qua nếu API đang tắt để vẫn mở form mượt
+            }
+        }
+
+        private async Task PingGrpcOnceAsync(string keyword)
+        {
+            if (_hasPingedGrpc) return;
+            _hasPingedGrpc = true;
+
+            try
+            {
+                var reply = await _grpcClient.GetSummaryAsync(keyword);
+                MessageBox.Show(
+                    $"{reply.Message} (TotalRecords: {reply.TotalRecords})",
+                    "gRPC Connected",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch
+            {
+                // Bỏ qua nếu gRPC service đang tắt để vẫn chạy SOA / Local Fallback
             }
         }
 

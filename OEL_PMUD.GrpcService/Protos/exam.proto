@@ -1,0 +1,18 @@
+﻿syntax = "proto3";
+
+option csharp_namespace = "OEL_PMUD.GrpcService";
+
+package exam;
+
+service ExamRemote {
+  rpc GetSummary (SummaryRequest) returns (SummaryReply);
+}
+
+message SummaryRequest {
+  string keyword = 1;
+}
+
+message SummaryReply {
+  string message = 1;
+  int32 totalRecords = 2;
+}
